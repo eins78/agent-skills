@@ -24,6 +24,7 @@ Collection of [Agent Skills](https://agentskills.io/) for Claude Code and compat
 | [pdf-zine](skills/pdf-zine/) | Convert a PDF into a fold-and-print booklet (zine) — A4 sheets, 2-up, fold to A5, via the `pdf2zine` Docker CLI |
 | [private-podcast-feed](skills/private-podcast-feed/) | Private MP3+RSS feed for self-subscription — itunes:block, token URLs, ID3 chapters, Overcast ping |
 | [send-to-kindle](skills/send-to-kindle/) | Getting a document onto a Kindle — delivery routes and 2026 status, EPUB over PDF, per-device addressing, the silently-dropped-sender trap, one-way highlights |
+| [technical-explainer](skills/technical-explainer/) | Beta. A page that shows and explains one system, existing or proposed — fact tables with a source per row, a build script that checks them, a starter page in the schematic drawing-set look, review gates |
 | [text-to-speech](skills/text-to-speech/) | Convert a text document to an audio MP3 file via a local TTS pipeline (backend-configurable) |
 | [tmux-control](skills/tmux-control/) | Reliable tmux patterns — targeting, send-keys, capture-pane, wait-for sync, monitoring |
 

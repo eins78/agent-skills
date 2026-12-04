@@ -1,0 +1,13 @@
+# What must not be on the page. build.mjs searches every table cell (the source
+# column too) and the finished page for each term, and fails the build on a hit.
+#
+# One term per line. A plain term matches anywhere, in any letter case.
+# A line of the form /pattern/ or /pattern/i is a regular expression.
+# Ask the owner of the system what belongs here before the first build.
+# If the owner says that nothing must stay out, replace all terms by the one line:
+#   !none
+
+# The invented shop keeps these out (see "Left out on purpose" on the page):
+Larkspur Freight
+Tollgate Pay
+/\b\d{1,3}(\.\d{1,3}){3}\b/

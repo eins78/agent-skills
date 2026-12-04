@@ -1,0 +1,69 @@
+key	value
+title	Mail-order shop
+kicker	System drawing · two sheets · an invented example
+lead	A small shop that sells by post: a storefront, an order desk, a warehouse and two outside services. Sheet 1 shows the parts and follows one order through them. Sheet 2 says what the page is made from and what does not exist yet.
+drawing	SHOP-01
+revision	1
+date	2026-12-04
+status	Running system with two planned parts. The plans are at the revisions named in the sources; nothing planned is built.
+source	data/*.tsv beside this page
+tb_drawing	Drawing
+tb_revision	Revision
+tb_date	Date
+tb_parts	Parts
+tb_status	Status
+tb_source	Source
+sheet_word	Sheet
+step_word	Step
+sheet1_title	Schematic
+sheet1_lead	Each block is one part of the shop. Press the arrow buttons, tap a step number or use the arrow keys to follow one order. Tap a part to read what it does, what it talks to and where that fact comes from.
+sheet2_title	Notes
+sheet2_lead	What this page is made from, which parts are only planned, what was assumed and what was left out. Read this before you rely on a detail.
+prev	Previous step
+next	Next step
+play	Play the steps
+pause	Pause
+hide	Show only what exists today
+theme	Theme
+theme_auto	as the system
+theme_light	paper
+theme_dark	blueprint
+count_focus	parts in this step
+count_exist	exist today
+count_planned	not built yet
+caption	How to read the drawing: a box is an area of the shop, with a zone reference from the frame (A1, B2). A block is one part; the letter of its designator is its kind and the number counts the parts of that kind. An arrow joins two areas that are neighbours on the sheet and carries the labels of the messages between them. A flag at the foot of a box names an area that is not a neighbour. A hatched box is an area the shop uses but does not own. A label in [brackets] belongs to a link that does not exist today: it is planned, or it was removed.
+legend_designators	Designators
+legend_status	Status of a part
+legend_lines	Lines
+st_built	built
+st_in-progress	in progress
+st_planned	planned
+st_outlook	outlook
+st_removed	removed
+tag_in-progress	IN WORK
+tag_planned	PLANNED
+tag_outlook	OUTLOOK
+tag_removed	REMOVED
+line_wire	arrow with labels: the two areas talk at this step
+line_planned	dashed: no link on this line exists today
+line_flag	flag: a link to an area elsewhere on the sheet
+parts_list	Parts list
+th_ref	Ref
+th_part	Part
+th_kind	Kind
+th_area	Area
+th_status	Status
+th_source	Source
+close	Close
+connections	Connections
+source_word	Source
+assumed_word	Assumed
+notes_made_h	Made from
+notes_made	parts, links and steps, each read from the file and line named as its source. The shop is invented to show the form of the page, so its sources are examples of the form and point at no real file.
+notes_missing_h	Does not exist yet
+notes_assumed_h	Assumed, not read
+notes_simple_h	Simplified
+notes_simple	One order with one parcel. Split deliveries, cancelled orders and failed payments are not drawn. The staff who run the shop appear only as the packing bench.
+notes_left_h	Left out on purpose
+notes_left	Customer names, prices, the names of the two outside services, and every address of a machine.
+none	None.

@@ -1,0 +1,96 @@
+# technical-explainer
+
+## Purpose
+
+Teaches an agent to turn one system, existing or proposed, into a page that a reader who does not know the system can step through and trust. The skill is a method (frame, collect facts with sources, build, review) plus a working starter page in the drawing-set form and a build script that checks the fact tables before it writes them into the page.
+
+It covers two forms. The drawing set (title block, numbered sheets, one master schematic with a state per step, part cards) has the starter page. The essay (a long page with many small figures) has a reference file with rules and no template.
+
+Not in scope: decision pages, research reports, experiment results, and the short explaining part inside a decision page. `SKILL.md` names these as other kinds of page and needs no other skill for them.
+
+## Tier
+
+Publishable. The skill stands alone: it carries its own page rules and depends on no other skill. The page it produces is plain self-contained HTML. Publishing the page as a [Claude Artifact](https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them) is one optional section and the only place where a host-specific tool is named.
+
+The schematic look (paper and blueprint surfaces, three typefaces, reference designators, status marks) is part of the skill. There is no theme layer. A user adapts the starter page to the task.
+
+## File structure
+
+```
+skills/technical-explainer/
+├── SKILL.md                         # the method, the rules, the gates
+├── README.md                        # this file
+├── references/
+│   ├── drawing-set.md               # the pieces of the starter page and how to adapt them
+│   ├── essay.md                     # the essay form: rules, no template
+│   ├── review.md                    # fact-check and fresh-reader briefs, the look at the page
+│   ├── shareable-copy.md            # boundary.txt, and making a copy to share
+│   └── page-rules.md                # layout, surfaces, type, wording, links, drawing, controls
+├── templates/
+│   ├── explainer.template.html      # starter page: an invented mail-order shop
+│   └── data/
+│       ├── parts.tsv  links.tsv  steps.tsv      # facts, a source on every row
+│       ├── areas.tsv  kinds.tsv  page.tsv       # vocabulary and the page's own words
+│       └── boundary.txt                         # what must not be on the page
+└── scripts/
+    ├── build.mjs                    # checks the tables, then embeds them into the page
+    └── gate-test.mjs                # proves every check of build.mjs fails when it should
+```
+
+## Scripts and dependencies
+
+- [Node.js](https://nodejs.org/) 22 or newer. Both scripts use built-in modules only: no install step, no runtime dependency. They are `.mjs` with JSDoc types and `// @ts-check`.
+- [git](https://git-scm.com/), only for `build.mjs --verify-sources` when a source is a commit id, and for the `sources` cases of `gate-test.mjs`.
+- The starter page needs a browser and nothing else. It loads no font, script or image from another host.
+
+`build.mjs` has 17 checks, each with an id (`node scripts/build.mjs --list-checks`). A failing build prints one line per problem as `[check] file:line: what` and does not touch the page.
+
+## Testing
+
+Run after any change to the scripts, the tables or the starter page:
+
+```bash
+node skills/technical-explainer/scripts/gate-test.mjs
+```
+
+It checks that the shipped starter passes and is up to date against its tables, that a copy with real files behind its sources passes `--verify-sources`, and that each of 33 broken copies fails with the right check id and leaves the page unchanged. It fails when `build.mjs` has a check with no breaking case.
+
+What else was done for version `1.0.0-beta.1`:
+
+- **The starter page in a browser** ([Playwright](https://playwright.dev/) through an MCP server, Chromium): 390 px and 1280 px, light and dark; the body does not scroll sideways at 390 px; one network request (the page itself); an empty console; every control used by keyboard, including focus into the card and back.
+- **Contrast** of every token against the sheet on both surfaces, computed with the WCAG formula: text tokens 4.6 to 1 or more, marks 3.1 to 1 or more.
+- **A baseline without the skill and a run with it**, on the same task (an explainer for a public repository). See "What the test runs showed" below.
+
+Not tested: the essay reference (no essay was built with it), publishing as an Artifact, a page in a language other than English, a system with more than 14 parts in the starter's layout, browsers other than Chromium.
+
+## What the test runs showed
+
+To be filled in from the build's test runs.
+
+## Provenance
+
+The pattern comes from six explainers built between October and November 2026, on seven pages:
+
+- a long illustrated essay on how a semantic search stack works, inspired by Bartosz Ciechanowski's [Mechanical Watch](https://ciechanow.ski/mechanical-watch/), and its copy for publication;
+- [a drawing set of a personal agent system](https://claude.ai/artifact/NuqLAVBgfkWQdMX7zZtWWq), the first page with the schematic look, the fact tables and the checking build script. `build.mjs` and the starter page are a rewrite of its mechanics for an invented system;
+- a monitoring-stack explainer for two audiences, which reused that frame with a new step axis;
+- three explainers made at work in the same style: for a search feature, a customer feature and a forms application. One of them added the status marks for planned parts.
+
+The rules in `SKILL.md` are the corrections those pages needed. The rule that a template and rules must ship together, and that a gate must be shown failing, come from an earlier skill for experiment reports.
+
+## Known gaps
+
+- **Only the build is a gate.** `build.mjs` cannot be passed without doing the work. The other items under "Gates before the link goes out" (the look at 390 px, the keyboard pass, the fact-check by another agent) are rules: nothing stops an agent that skips them. A render gate script is planned; it needs a browser library, which would be the skill's first dependency.
+- **`--verify-sources` proves that a source exists, not that it says what the row claims.** That is the fact-check's job.
+- **No essay starter page.** The essay form has rules only.
+- **The exact typefaces are not embedded.** The starter names them and falls back to system faces, so that it loads nothing. Embedding them is described in `references/page-rules.md` and left to the user.
+- **The concept colours were measured for contrast, not tested for colour-blind separation.** The page never relies on colour alone.
+- **A time axis is described, not built.** The starter steps through a flow. `references/drawing-set.md` says how to add `since` and `until`.
+- **The layout is simple.** Areas flow in table order; there is no routing of wires around boxes. Above about 40 parts the page needs one sheet per subsystem.
+- **No print styles.**
+
+## Planned improvements
+
+- A render gate script: phone width, console, network, light and dark, as an optional script with a stated dependency.
+- A notes-file template.
+- Feedback from explainers built at work with earlier versions of the pattern.

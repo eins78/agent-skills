@@ -1,0 +1,197 @@
+#!/usr/bin/env node
+// @ts-check
+/**
+ * Proves that every check of build.mjs fails when it should.
+ *
+ *   node gate-test.mjs
+ *
+ * A gate that has never been shown failing is not a gate. This script copies the
+ * starter page and its tables to a temporary folder, breaks one thing at a time,
+ * and expects build.mjs to exit 1 and name the right check. It also fails when
+ * build.mjs has a check for which no breaking case is listed here, and when the
+ * shipped starter page is out of date against its tables.
+ *
+ * Exit 0: every case behaved. Exit 1: at least one did not.
+ * Node built-ins only. The `sources` cases also need git; without git they are
+ * reported as skipped and the run fails, because an unproven check is not proven.
+ */
+import { execFileSync, spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const BUILD = join(HERE, 'build.mjs')
+const TEMPLATES = join(HERE, '..', 'templates')
+const PAGE = 'explainer.template.html'
+
+/**
+ * @param {string[]} args
+ * @returns {{ code: number, out: string }}
+ */
+function build(args) {
+  const r = spawnSync(process.execPath, [BUILD, ...args], { encoding: 'utf8' })
+  return { code: r.status ?? -1, out: `${r.stdout}${r.stderr}` }
+}
+
+/** A fresh copy of the starter, so that no case sees the damage of another. */
+function freshCopy() {
+  const dir = mkdtempSync(join(tmpdir(), 'explainer-gate-'))
+  cpSync(TEMPLATES, dir, { recursive: true })
+  return dir
+}
+
+/**
+ * Edits one file of a copy.
+ * @param {string} dir @param {string} file @param {(text: string) => string} change
+ */
+function edit(dir, file, change) {
+  const path = join(dir, file)
+  const before = readFileSync(path, 'utf8')
+  const after = change(before)
+  if (after === before) throw new Error(`the case did not change ${file}; fix the case`)
+  writeFileSync(path, after)
+}
+
+/**
+ * Appends a row to a table.
+ * @param {string} dir @param {string} table @param {string[]} cells
+ */
+const addRow = (dir, table, cells) => edit(dir, `data/${table}.tsv`, (s) => `${s.replace(/\n+$/, '')}\n${cells.join('\t')}\n`)
+
+/** A part row that is valid as it stands; cases override single cells. */
+const part = (/** @type {Partial<Record<string, string>>} */ over = {}) => {
+  const p = { id: 'extra', name: 'Extra part', kind: 'service', area: 'orders', what: 'Does one more thing.', detail: '', status: 'built', assumed: '', source: 'shop/extra.py:1', ...over }
+  return [p.id, p.name, p.kind, p.area, p.what, p.detail, p.status, p.assumed, p.source]
+}
+
+/**
+ * Makes a git repository that holds the files the starter's tables cite.
+ * @param {string} dir @returns {string | undefined} the repository path, or undefined without git
+ */
+function sourceRepo(dir) {
+  const repo = join(dir, 'repo')
+  try {
+    execFileSync('git', ['init', '-q', repo])
+    const paths = new Set()
+    for (const table of ['parts', 'links', 'steps']) {
+      const lines = readFileSync(join(dir, `data/${table}.tsv`), 'utf8').trim().split('\n').slice(1)
+      for (const line of lines) for (const item of (line.split('\t').at(-1) ?? '').split(';')) paths.add(item.trim().replace(/[:@].*$/, ''))
+    }
+    for (const p of paths) {
+      cpSync(BUILD, join(repo, p), { recursive: true }) // any file with enough lines will do
+    }
+    execFileSync('git', ['-C', repo, 'add', '-A'])
+    execFileSync('git', ['-C', repo, '-c', 'user.name=gate', '-c', 'user.email=gate@example.invalid', 'commit', '-q', '-m', 'sources'])
+    return repo
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * @typedef {object} Case
+ * @property {string} check  the id build.mjs must name
+ * @property {string} name   what is broken
+ * @property {(dir: string) => string[] | void} break  breaks the copy; may return extra arguments for build.mjs
+ */
+
+/** @type {Case[]} */
+const CASES = [
+  { check: 'files', name: 'a table is missing', break: (d) => rmSync(join(d, 'data/links.tsv')) },
+  { check: 'files', name: 'boundary.txt is missing', break: (d) => rmSync(join(d, 'data/boundary.txt')) },
+  { check: 'files', name: 'the page is missing', break: (d) => rmSync(join(d, PAGE)) },
+  { check: 'columns', name: 'a column is renamed', break: (d) => edit(d, 'data/parts.tsv', (s) => s.replace('\twhat\t', '\tdoes\t')) },
+  { check: 'fields', name: 'a row has one field too few', break: (d) => addRow(d, 'links', ['basket', 'mailer', 'receipt']) },
+  { check: 'markup', name: 'a cell closes the script block', break: (d) => addRow(d, 'parts', part({ what: 'Ends the block </script> early.' })) },
+  { check: 'ids', name: 'a part id is used twice', break: (d) => addRow(d, 'parts', part({ id: 'basket' })) },
+  { check: 'ids', name: 'a part id has a space', break: (d) => addRow(d, 'parts', part({ id: 'Extra Part' })) },
+  { check: 'values', name: 'a status that is not allowed', break: (d) => addRow(d, 'parts', part({ status: 'done' })) },
+  { check: 'values', name: 'a kind that is not in kinds.tsv', break: (d) => addRow(d, 'parts', part({ kind: 'robot' })) },
+  { check: 'values', name: 'an area that is not in areas.tsv', break: (d) => addRow(d, 'parts', part({ area: 'attic' })) },
+  { check: 'refs', name: 'a link to a part that does not exist', break: (d) => addRow(d, 'links', ['basket', 'ghost', 'haunts', 'shop/basket/checkout.py:1']) },
+  { check: 'refs', name: 'a step names a part that does not exist', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('catalogue basket stock-ledger', 'catalogue basket ghost')) },
+  { check: 'refs', name: 'the same link twice', break: (d) => addRow(d, 'links', ['catalogue', 'basket', 'add to basket', 'shop/catalogue/build.py:64']) },
+  { check: 'steps', name: 'a step number is skipped', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace(/^3\t/m, '4\t')) },
+  { check: 'source', name: 'a part with no source', break: (d) => addRow(d, 'parts', [...part().slice(0, 8), '']) },
+  { check: 'source', name: 'a link with no source', break: (d) => addRow(d, 'links', ['basket', 'mailer', 'receipt', '']) },
+  { check: 'assumed', name: 'a source that admits a guess', break: (d) => addRow(d, 'parts', part({ source: 'inferred from the folder name' })) },
+  { check: 'assumed', name: 'a source with a question mark', break: (d) => addRow(d, 'links', ['basket', 'mailer', 'receipt', 'shop/mail/send.py?']) },
+  { check: 'page', name: 'the status of the whole is empty', break: (d) => edit(d, 'data/page.tsv', (s) => s.replace(/^status\t.*$/m, 'status\t')) },
+  { check: 'page', name: 'the date is not a date', break: (d) => edit(d, 'data/page.tsv', (s) => s.replace(/^date\t.*$/m, 'date\tlast week')) },
+  { check: 'words', name: 'the page uses a word the table lacks', break: (d) => edit(d, 'data/page.tsv', (s) => s.replace(/^close\t.*\n/m, '')) },
+  { check: 'words', name: 'a status in use has no word', break: (d) => edit(d, 'data/page.tsv', (s) => s.replace(/^tag_planned\t.*\n/m, '')) },
+  { check: 'boundary-empty', name: 'boundary.txt names nothing', break: (d) => writeFileSync(join(d, 'data/boundary.txt'), '# nothing yet\n') },
+  { check: 'boundary', name: 'a kept-out name in a visible cell', break: (d) => addRow(d, 'parts', part({ what: 'Books the van of Larkspur Freight.' })) },
+  { check: 'boundary', name: 'a kept-out name in a source cell', break: (d) => addRow(d, 'parts', part({ source: 'vendors/larkspur freight/contract.md:2' })) },
+  { check: 'boundary', name: 'a kept-out pattern in the words table', break: (d) => edit(d, 'data/page.tsv', (s) => s.replace(/^notes_left\t.*$/m, 'notes_left\tThe shop server at 10.0.12.7.')) },
+  { check: 'boundary', name: 'a kept-out name typed into the page', break: (d) => edit(d, PAGE, (s) => s.replace('<div class="wrap">', '<div class="wrap"><!-- paid through Tollgate Pay -->')) },
+  { check: 'blocks', name: 'the page has lost a data block', break: (d) => edit(d, PAGE, (s) => s.replace('id="tsv-links"', 'id="tsv-wires"')) },
+  { check: 'stale', name: 'a table changed after the last build', break: (d) => { addRow(d, 'parts', part()); return ['--check'] } },
+  {
+    check: 'sources', name: 'a cited path that does not exist',
+    break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'shop/no-such-file.py:3' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
+  },
+  {
+    check: 'sources', name: 'a cited line past the end of the file',
+    break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'shop/basket/pay.py:99999' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
+  },
+  {
+    check: 'sources', name: 'a cited commit that does not exist',
+    break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'deadbeefdeadbeef' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
+  },
+]
+
+/** @param {string} dir @returns {string} the page text, or nothing when a case removed the page */
+const pageText = (dir) => (existsSync(join(dir, PAGE)) ? readFileSync(join(dir, PAGE), 'utf8') : '')
+
+let failed = 0
+/** @param {boolean} ok @param {string} line */
+const report = (ok, line) => {
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${line}`)
+}
+
+// 1. The starter as shipped passes, and its page is up to date against its tables.
+const shipped = build([TEMPLATES, '--check'])
+report(shipped.code === 0, `the shipped starter passes and is up to date${shipped.code === 0 ? '' : `\n${shipped.out}`}`)
+
+// 2. A copy with real files behind its sources passes --verify-sources.
+{
+  const dir = freshCopy()
+  const repo = sourceRepo(dir)
+  if (!repo) report(false, 'git is not available, so the sources check cannot be proven')
+  else {
+    const r = build([dir, '--check', '--verify-sources', repo])
+    report(r.code === 0, `an unbroken copy passes --verify-sources${r.code === 0 ? '' : `\n${r.out}`}`)
+  }
+  rmSync(dir, { recursive: true, force: true })
+}
+
+// 3. Each broken copy fails, and for the stated reason.
+for (const c of CASES) {
+  const dir = freshCopy()
+  try {
+    const extra = c.break(dir) ?? []
+    if (extra.includes('--no-git')) { report(false, `[${c.check}] ${c.name}: skipped, git is not available`); continue }
+    const before = pageText(dir)
+    const r = build([dir, ...extra])
+    const named = r.out.includes(`[${c.check}]`)
+    const untouched = pageText(dir) === before
+    report(r.code === 1 && named && untouched, `[${c.check}] ${c.name}${r.code === 1 && named ? '' : `: exit ${r.code}, output:\n${r.out}`}${untouched ? '' : ': the page was changed by a failing build'}`)
+  } catch (e) {
+    report(false, `[${c.check}] ${c.name}: ${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
+// 4. No check of build.mjs is without a breaking case.
+const ids = build(['--list-checks']).out.trim().split('\n').map((l) => l.split('\t')[0])
+const proven = new Set(CASES.map((c) => c.check))
+for (const id of ids) if (!proven.has(id)) report(false, `[${id}] has no breaking case in gate-test.mjs`)
+for (const id of proven) if (!ids.includes(id)) report(false, `[${id}] is tested here, and build.mjs has no such check`)
+
+console.log(`\n${failed ? `${failed} FAILED` : 'all passed'}: ${CASES.length} breaking cases over ${ids.length} checks`)
+process.exit(failed ? 1 : 0)

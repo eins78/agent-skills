@@ -1,0 +1,20 @@
+from	to	label	source
+catalogue	basket	add to basket	shop/catalogue/build.py:64
+basket	stock-ledger	in stock?	shop/basket/checkout.py:102
+basket	payment	charge	shop/basket/pay.py:23
+payment	order-service	paid notice	shop/orders/service.py:40
+order-service	order-store	save order	shop/orders/service.py:61
+order-service	stock-ledger	reserve items	shop/orders/service.py:58
+order-service	mailer	confirmation	shop/orders/service.py:70
+order-store	pick-list	open orders	ops/cron/pick-list.cron:3
+pick-list	packing	pick list	docs/warehouse.md:14
+packing	order-service	shipped	shop/orders/service.py:95
+packing	stock-ledger	items taken	shop/stock/ledger.py:44
+packing	carrier	parcel	docs/warehouse.md:40
+order-service	mailer	dispatch note	shop/orders/service.py:99
+carrier	tracking-page	parcel status	plans/tracking-page.md@r3
+order-store	tracking-page	order state	plans/tracking-page.md@r3
+stock-sync	stock-ledger	counted stock	shop/stock/sync.py:7
+returns-desk	order-store	return record	plans/returns.md@r2
+returns-desk	stock-ledger	items back	plans/returns.md@r2
+paper-form	order-service	posted order	docs/history.md:31
