@@ -30,7 +30,9 @@ The starter page (`templates/explainer.template.html`) is a working drawing set.
 
 ## The tables behind them
 
-`parts.tsv`, `links.tsv` and `steps.tsv` hold the facts and need a source on every row. `areas.tsv` and `kinds.tsv` hold the vocabulary of this subject. `page.tsv` holds every word of the page itself, so a page in another language changes one file and no script.
+`parts.tsv`, `links.tsv` and `steps.tsv` hold the facts and need a source on every row. `areas.tsv` and `kinds.tsv` hold the vocabulary of this subject. `page.tsv` holds the words of the page itself, so a page in another language changes one file and no script. Three things stay in the HTML: the `lang` attribute, the text shown when scripts are off, and the letter of the hide key.
+
+A link is written as `[text](https://…)`. It works in every value of `page.tsv`, in a part's `what`, `detail` and `assumed`, and in a step's `text`. It does not work in a name or a label, because those are drawn inside the SVG.
 
 An area is a box on the sheet: a subsystem, a team, a machine, a stage of a pipeline. Choose areas so that most links run inside an area or between two neighbours. Areas are laid out in table order, row by row; put two areas that talk a lot next to each other in the table. An area with `owned` = `no` is drawn hatched with a dashed outline: something the system uses and does not own.
 
@@ -50,7 +52,7 @@ The letters belong to the subject. Define them in `kinds.tsv`, with a label that
 | `outlook` | Dotted grey outline, grey text, tag | no |
 | `removed` | Dashed red outline, name struck through, tag | no |
 
-Every mark is a shape and a word; the colour only repeats them. The hide switch ("Show only what exists today", key H) removes the parts that do not exist today, and each box shrinks to what is left. An area with nothing left stays as a faded, labelled box, so the reader still sees that it is planned.
+Every mark is a shape and a word; the colour only repeats them. The hide switch ("Show only what exists today", key H) removes the parts that do not exist today, and each box shrinks to what is left. An area with nothing left stays as a faded, labelled box, so the reader still sees that it is planned. When every part exists, the switch, its counter and its legend line are not shown.
 
 Use `outlook` for a part that someone has named and nobody has designed. Use `planned` only when a design says what the part will do.
 
@@ -83,7 +85,7 @@ Five to nine steps are enough. For a time axis, add `since` and `until` columns 
 
 ## Adapting the starter page
 
-- **A second master drawing** (a timeline, a second view): add a sheet, raise the sheet counts in the headings, and add a table and a block for its data to `build.mjs` (`TABLES`) and to the page.
+- **A second master drawing** (a timeline, a second view): add a `<section class="sheet">` (the page numbers the sheets itself), and add a table and a block for its data to `build.mjs` (`TABLES`) and to the page.
 - **A small static figure** (a formula, a before-and-after): write it by hand as inline SVG, with `<title>`, a caption and text labels. Use the tokens (`var(--ink)`), never a colour value.
 - **A figure to scale** (limit bars, durations): one scale for the whole figure, labelled ticks, the unit in the caption.
 - **More than about 40 parts**: one sheet per subsystem, and an overview sheet whose blocks are the subsystems.

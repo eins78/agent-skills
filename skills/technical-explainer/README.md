@@ -65,7 +65,29 @@ Not tested: the essay reference (no essay was built with it), publishing as an A
 
 ## What the test runs showed
 
-To be filled in from the build's test runs.
+The same request ("a page that shows and explains all the parts of this system and how a piece of work moves through it, for a newcomer and for an engineer") was given to two agents for one public repository with about 40 parts. Facts came from a clone only.
+
+| | Without the skill | With only the skill |
+|---|---|---|
+| Where the facts are | Prose in the HTML, 5,300 words; one list of source files per sheet | 116 table rows, each with a path and a line; 1,800 words on the page |
+| What proves a source | The agent's own script: the 27 cited files exist | `build.mjs --verify-sources`: 219 cited paths and lines exist |
+| Phone width | No sideways scroll of the body, but the master drawing is 1,000 px wide and scrolls in its box, with text at 7.5 px | The drawing re-flows to one column; no sideways scroll |
+| Stepping | Buttons; no arrow keys; no part cards | Buttons, arrow keys, part cards with focus handling |
+| Closing part | A list of places where the system's documents disagree | Made from, assumed (six items), simplified, left out |
+| Fact-check by another agent | Not done | Done as a gate: 0 rows wrong, 18 of 116 imprecise, 1 wrong sentence in the page's own words |
+
+What the fact-check found is the reason it is a gate. Every cited line existed, so the build was green, and still 18 rows said more than their source: most cited a document where the code said something else. That is now a rule in `SKILL.md` ("A document proves what the document says").
+
+What the run changed in the skill:
+
+- The starter page had no way to write a link, although the rules ask for one at the first mention of a tool. Links are now written as `[text](https://…)`.
+- With eight steps the step buttons were 22 px wide on a phone. They now wrap and stay at least 40 px wide.
+- With every part built, the hide switch and its counter did nothing. They now step aside.
+- The sheet numbers were typed; the page now counts its sheets.
+- The starter's own step text typed a count ("four areas"), against the skill's rule.
+- `SKILL.md` was silent on documents as sources, on sources that contradict each other, and on a boundary given as a category. It also now states a word budget, which the baseline page exceeded.
+
+Open after the run: with 68 links, the overview step cuts most wire labels with an ellipsis (the full labels are in the cards); `assumed` exists only on parts, so a doubt about a link has to be written on one of its ends; a second sheet still needs a change to `build.mjs`.
 
 ## Provenance
 

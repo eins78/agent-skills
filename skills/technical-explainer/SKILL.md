@@ -58,6 +58,9 @@ Copy `${CLAUDE_SKILL_DIR}/templates/` to the place of the new page: the starter 
 | `page.tsv` | word of the page itself | `key`, `value`: title, lead paragraphs, the status of the whole, every label |
 
 - **Read, never infer.** A fact goes into a table only after you read it in the system: code, configuration, a log, a commit. The `source` cell is the path with a line (`src/queue.ts:41`), a commit id, or a link. Several sources are separated by `;`.
+- **A document proves what the document says.** The system's own documents are a source. For how the system behaves, read the code or the configuration too; a behaviour you read only in a document is stated as such in `assumed`.
+- **When two sources disagree, cite both** and state the disagreement in the `assumed` column of the part it concerns. Do not pick one in silence.
+- **The tables are tab-separated.** An edit can turn a tab into spaces or drop a trailing one; the `fields` check catches it.
 - **`what` is one plain sentence** for the reader who needs the gist. `detail` is for the reader who must judge.
 - **What you could not read is an assumption.** It goes into the `assumed` column of the part, in words, and the page lists every assumption in its closing part. The build rejects a source cell that says "inferred", "probably" or "?".
 - **Counts are computed.** The page counts its parts from the tables. Never type a count, a date or a price that you did not read; a number nobody measured is an estimate, and the text says on what it rests.
@@ -95,6 +98,7 @@ For the essay form there is no starter page. Read `${CLAUDE_SKILL_DIR}/reference
 **Structure**
 - The head says what the system is and how the page is organised, in one lead sentence. Then the page's own facts: revision, date, counts, status, source.
 - Every sheet opens with a plain lead paragraph that a reader outside the field understands. On an interactive sheet it also says how to operate it.
+- A drawing set has 400 to 2,000 words of prose. The rest is in the tables, one tap away. A fact that sits only in a paragraph has no source and no check.
 - The page closes with what it is made from, what does not exist yet, what was assumed, what was simplified and what was left out on purpose.
 
 **Drawing**
@@ -111,7 +115,7 @@ For the essay form there is no starter page. Read `${CLAUDE_SKILL_DIR}/reference
 
 **Wording**
 - Plain words, short sentences, no term you coined. One word for one thing, on the whole page.
-- The first mention of each tool, product or standard is a link. A source is shown as plain text, not as a link, unless the reader can open it.
+- The first mention of each tool, product or standard is a link, written as `[text](https://…)` in `page.tsv`, in a part's `what`, `detail` or `assumed`, or in a step's `text`. Link only to an address you read or opened. A source is shown as plain text, not as a link, unless the reader can open it.
 
 **Honesty**
 - A simplification is named as one. A fact you could not check is named as an assumption, or left out.

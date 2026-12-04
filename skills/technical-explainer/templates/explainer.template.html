@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><!-- no request for a favicon: the page loads nothing but itself -->
 <title>Mail-order shop</title>
 <style>
 /* A drawing set: a title block, sheet 1 (one schematic with a state per step), sheet 2 (notes).
@@ -47,6 +48,8 @@ body {
 .wrap { max-width: 1240px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 72px; display: grid; gap: 20px; }
 .wrap > * { min-width: 0; }
 button { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* title block */
@@ -75,7 +78,7 @@ h2 { font: 600 30px/1 var(--f-display); font-stretch: condensed; letter-spacing:
 .stepbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: stretch; padding: 16px 18px 6px; }
 .step { min-width: 44px; min-height: 44px; border: 1px solid var(--ink); background: var(--chip); cursor: pointer; font: 500 15px var(--f-mono); }
 .step:disabled { opacity: .35; cursor: default; }
-.ticks { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 4px; list-style: none; margin: 0; padding: 0; }
+.ticks { display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 4px; list-style: none; margin: 0; padding: 0; }
 .ticks button { width: 100%; height: 100%; min-height: 44px; border: 1px solid var(--line); background: transparent; cursor: pointer; padding: 4px 2px; font: 600 17px var(--f-display); }
 .ticks button[aria-current="step"] { border-color: var(--accent); background: var(--sel); box-shadow: inset 0 -3px 0 var(--accent); }
 .tog-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
@@ -203,6 +206,10 @@ tr.sel td.r button { border-color: var(--accent); }
 noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); background: var(--sheet); }
 
 @media (max-width: 720px) {
+  /* On a phone the step numbers get a row of their own, so each stays wide enough for a finger. */
+  .stepbar { grid-template-columns: 1fr 1fr; }
+  .ticks { grid-column: 1 / -1; order: 3; }
+  .tog-row { order: 4; }
   .tb { grid-template-columns: minmax(0, 1fr); }
   .tb-main { border-right: 0; border-bottom: 1px solid var(--ink); padding: 16px 14px 14px; }
   .cap { grid-template-columns: minmax(0, 1fr); }
@@ -241,7 +248,7 @@ noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); 
 
   <section class="sheet" id="sheet-1" aria-labelledby="h-1">
     <div class="sheet-h">
-      <span class="sheet-no"><span data-w="sheet_word"></span> 1 / 2</span>
+      <span class="sheet-no"></span>
       <h2 id="h-1" data-w="sheet1_title"></h2>
       <p data-w="sheet1_lead"></p>
     </div>
@@ -277,7 +284,7 @@ noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); 
       <div><h4 data-w="legend_status"></h4><dl id="lg-status"></dl></div>
       <div><h4 data-w="legend_lines"></h4><dl>
         <dt><span class="sw ln"></span></dt><dd data-w="line_wire"></dd>
-        <dt><span class="sw ln pl"></span></dt><dd data-w="line_planned"></dd>
+        <dt class="lg-pl"><span class="sw ln pl"></span></dt><dd class="lg-pl" data-w="line_planned"></dd>
         <dt><span class="sw fl"></span></dt><dd data-w="line_flag"></dd>
       </dl></div>
     </div>
@@ -294,7 +301,7 @@ noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); 
 
   <section class="sheet" id="sheet-2" aria-labelledby="h-2">
     <div class="sheet-h">
-      <span class="sheet-no"><span data-w="sheet_word"></span> 2 / 2</span>
+      <span class="sheet-no"></span>
       <h2 id="h-2" data-w="sheet2_title"></h2>
       <p data-w="sheet2_lead"></p>
     </div>
@@ -376,7 +383,7 @@ connections	Connections
 source_word	Source
 assumed_word	Assumed
 notes_made_h	Made from
-notes_made	parts, links and steps, each read from the file and line named as its source. The shop is invented to show the form of the page, so its sources are examples of the form and point at no real file.
+notes_made	parts, links and steps, kept as [tab-separated tables](https://en.wikipedia.org/wiki/Tab-separated_values) beside the page, each read from the file and line named as its source. The shop is invented to show the form of the page, so its sources are examples of the form and point at no real file.
 notes_missing_h	Does not exist yet
 notes_assumed_h	Assumed, not read
 notes_simple_h	Simplified
@@ -442,7 +449,7 @@ paper-form	order-service	posted order	docs/history.md:31
 </script>
 <script type="text/tab-separated-values" id="tsv-steps">
 n	title	text	parts	source
-1	The whole shop	Every part of the shop on one sheet: four areas, and the lines between them. Parts with a dashed outline are planned and do not exist yet. Step forward to follow one order from the basket to the parcel.	*	docs/overview.md:1
+1	The whole shop	Every part of the shop on one sheet, and the lines between its areas. Parts with a dashed outline are planned and do not exist yet. Step forward to follow one order from the basket to the parcel.	*	docs/overview.md:1
 2	A customer fills the basket	The customer picks goods on the catalogue pages. The basket asks the stock ledger if each item is on the shelf before it lets the customer go on to pay.	catalogue basket stock-ledger	shop/basket/checkout.py:88
 3	The customer pays	The basket sends the customer to the payment provider. The shop does not see the card. When the money is taken, the provider sends a paid notice to the order service.	basket payment order-service	shop/basket/pay.py:23
 4	The order is recorded	The order service does three things together: it reserves the items in the stock ledger, saves the order, and asks the mail sender for the confirmation.	order-service stock-ledger order-store mailer	shop/orders/service.py:40
@@ -468,7 +475,12 @@ n	title	text	parts	source
   const kindOf = new Map(K.map((k) => [k.kind, k]));
 
   // The page's own words come from the page table, so a translation changes one file.
-  document.querySelectorAll('[data-w]').forEach((el) => { el.textContent = w(el.dataset.w); });
+  // A link is written as [text](https://…) in page.tsv, in a part's what, detail and assumed, and in a step's text.
+  // The text is escaped first, so the only markup that can come out of a table is this link.
+  const rich = (s) => esc(s).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
+  document.querySelectorAll('[data-w]').forEach((el) => { el.innerHTML = rich(w(el.dataset.w)); });
+  // Sheets are numbered by the page, so a new sheet needs no renumbering.
+  document.querySelectorAll('.sheet-no').forEach((el, i, all) => { el.textContent = `${w('sheet_word')} ${i + 1} / ${all.length}`; });
   document.querySelectorAll('[data-w-aria]').forEach((el) => { el.setAttribute('aria-label', w(el.dataset.wAria)); });
 
   // Reference designators: the letter is the kind, the number is the place in the parts table.
@@ -486,7 +498,10 @@ n	title	text	parts	source
   let SI = 0, SEL = null, HIDE = false, OPENER = null, LO = null, GEO = null, playT = 0;
   const KEY = 'explainer:' + w('drawing');
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(KEY + ':' + k); localStorage.setItem(KEY + ':' + k, v); } catch (e) { /* storage blocked: the page works without it */ } return null; };
-  HIDE = store('hide') === '1';
+  // With every part built there is nothing to hide: the switch, its counter and its legend line step aside.
+  const anyMissing = P.some((p) => !exists(p));
+  HIDE = anyMissing && store('hide') === '1';
+  document.querySelectorAll('#st-hide, .cap-n .pl, .lg-pl').forEach((el) => { el.hidden = !anyMissing; });
   const visible = (p) => !HIDE || exists(p);
 
   // Area-to-area connections at a step: the links whose two ends are both shown and both in the step.
@@ -697,7 +712,7 @@ n	title	text	parts	source
     sv.setAttribute('aria-label', `${w('step_word')} ${st.n} / ${S.length}: ${st.title}. ${foc.map((p) => p.ref + ' ' + p.name).join(', ')}.`);
     $('#cap-k').textContent = `${w('step_word')} ${st.n} / ${S.length}`;
     $('#cap-t').textContent = st.title;
-    $('#cap-p').textContent = st.text;
+    $('#cap-p').innerHTML = rich(st.text);
     $('#cap-s').textContent = `${w('source_word')}: ${st.source}`;
     $('#n-focus').textContent = foc.length;
     $('#n-exist').textContent = foc.filter(exists).length;
@@ -742,9 +757,9 @@ n	title	text	parts	source
       if (l.to === id) conn.push({ o: byId.get(l.from), d: '←', lb: l.label });
     }
     let h = `<h3 id="card-t">${esc(p.name)}</h3><p class="meta">${esc(p.kind)} · ${esc(areaById.get(p.area).name)} · <span class="stt st-${p.status}">${esc(w('st_' + p.status))}</span></p>`;
-    h += `<p>${esc(p.what)}</p>`;
-    if (p.detail) h += `<p class="detail">${esc(p.detail)}</p>`;
-    if (p.assumed) h += `<p class="assumed"><b>${esc(w('assumed_word'))}:</b> ${esc(p.assumed)}</p>`;
+    h += `<p>${rich(p.what)}</p>`;
+    if (p.detail) h += `<p class="detail">${rich(p.detail)}</p>`;
+    if (p.assumed) h += `<p class="assumed"><b>${esc(w('assumed_word'))}:</b> ${rich(p.assumed)}</p>`;
     if (conn.length) {
       h += `<h4>${esc(w('connections'))}</h4><ul>`;
       for (const x of conn) h += `<li>${x.d} <button type="button" data-go="${x.o.id}">${esc(x.o.ref + ' ' + x.o.name)}</button><span class="lb">${esc(x.lb)}${exists(x.o) && exists(p) ? '' : ' · ' + esc(w('st_' + (exists(x.o) ? p.status : x.o.status)))}</span></li>`;
@@ -766,7 +781,6 @@ n	title	text	parts	source
     $('#st-play-t').textContent = on ? '❚❚ ' + w('pause') : '▶ ' + w('play');
   };
   const go = (si) => { play(false); if (si >= 0 && si < S.length) apply(si); };
-  $('#st-ticks').style.setProperty('--n', S.length);
   $('#st-ticks').innerHTML = S.map((s, i) => `<li><button type="button" data-si="${i}" aria-label="${esc(w('step_word') + ' ' + s.n + ': ' + s.title)}">${esc(s.n)}</button></li>`).join('');
   $('#st-ticks').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(+b.dataset.si); });
   $('#st-prev').addEventListener('click', () => go(SI - 1));
@@ -796,7 +810,7 @@ n	title	text	parts	source
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { unselect(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-    if (e.key === 'h' || e.key === 'H') setHide(!HIDE);
+    if ((e.key === 'h' || e.key === 'H') && anyMissing) setHide(!HIDE);
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(SI - 1); }
     if (e.key === 'ArrowRight') { e.preventDefault(); go(SI + 1); }
   });
@@ -812,10 +826,10 @@ n	title	text	parts	source
 
   // Title block and notes: every count is computed from the tables, never typed.
   const nExist = P.filter(exists).length, missing = P.filter((p) => !exists(p) && p.status !== 'removed'), assumed = P.filter((p) => p.assumed);
-  $('#tb-parts').textContent = `${nExist} ${w('count_exist')} · ${missing.length} ${w('count_planned')}`;
+  $('#tb-parts').textContent = anyMissing ? `${nExist} ${w('count_exist')} \u00b7 ${missing.length} ${w('count_planned')}` : String(P.length);
   $('#note-n').textContent = `${P.length} / ${L.length} / ${S.length}`;
   $('#note-missing').innerHTML = missing.map((p) => `<li>${goBtn(p)} · ${esc(w('st_' + p.status))}<br><span class="src">${esc(p.source)}</span></li>`).join('') || `<li>${esc(w('none'))}</li>`;
-  $('#note-assumed').innerHTML = assumed.map((p) => `<li>${goBtn(p)}: ${esc(p.assumed)}</li>`).join('') || `<li>${esc(w('none'))}</li>`;
+  $('#note-assumed').innerHTML = assumed.map((p) => `<li>${goBtn(p)}: ${rich(p.assumed)}</li>`).join('') || `<li>${esc(w('none'))}</li>`;
   document.querySelector('.notes').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) select(b.dataset.id, b); });
 
   let rz = 0, lastW = 0;

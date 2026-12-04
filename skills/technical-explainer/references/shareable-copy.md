@@ -21,6 +21,8 @@ The build searches:
 - every cell of every table, the `source` column too. A path such as `hosts/<machine name>.md` names a machine;
 - the page itself, outside the data blocks: headings and paragraphs that someone typed into the HTML.
 
+When the owner names a category ("no e-mail addresses"), write a pattern for it, and try the pattern on one string it must catch and one it must let pass before you trust it.
+
 Put the real names into the list, not only patterns: the name of the machine, the domain, the customer. A pattern for network addresses (`/\b\d{1,3}(\.\d{1,3}){3}\b/`) is a useful extra line. The list itself names what is private, so `boundary.txt` stays with the tables and does not ship with the page. If the repository is public, keep the real `boundary.txt` out of it and say in `NOTES.md` where it is.
 
 When the boundary takes a name away, the page still has to explain the system. Replace the name by the role ("the mail provider", "a second workspace, shown as one area with counts"), and say under "Left out on purpose" which kinds of things were removed.

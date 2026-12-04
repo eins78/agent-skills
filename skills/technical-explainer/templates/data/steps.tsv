@@ -1,5 +1,5 @@
 n	title	text	parts	source
-1	The whole shop	Every part of the shop on one sheet: four areas, and the lines between them. Parts with a dashed outline are planned and do not exist yet. Step forward to follow one order from the basket to the parcel.	*	docs/overview.md:1
+1	The whole shop	Every part of the shop on one sheet, and the lines between its areas. Parts with a dashed outline are planned and do not exist yet. Step forward to follow one order from the basket to the parcel.	*	docs/overview.md:1
 2	A customer fills the basket	The customer picks goods on the catalogue pages. The basket asks the stock ledger if each item is on the shelf before it lets the customer go on to pay.	catalogue basket stock-ledger	shop/basket/checkout.py:88
 3	The customer pays	The basket sends the customer to the payment provider. The shop does not see the card. When the money is taken, the provider sends a paid notice to the order service.	basket payment order-service	shop/basket/pay.py:23
 4	The order is recorded	The order service does three things together: it reserves the items in the stock ledger, saves the order, and asks the mail sender for the confirmation.	order-service stock-ledger order-store mailer	shop/orders/service.py:40

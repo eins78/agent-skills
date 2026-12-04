@@ -59,7 +59,7 @@ connections	Connections
 source_word	Source
 assumed_word	Assumed
 notes_made_h	Made from
-notes_made	parts, links and steps, each read from the file and line named as its source. The shop is invented to show the form of the page, so its sources are examples of the form and point at no real file.
+notes_made	parts, links and steps, kept as [tab-separated tables](https://en.wikipedia.org/wiki/Tab-separated_values) beside the page, each read from the file and line named as its source. The shop is invented to show the form of the page, so its sources are examples of the form and point at no real file.
 notes_missing_h	Does not exist yet
 notes_assumed_h	Assumed, not read
 notes_simple_h	Simplified

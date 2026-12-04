@@ -24,7 +24,9 @@ The system they describe: <repository path, at commit ...>
 
 For every row of parts.tsv, links.tsv and steps.tsv:
 1. Open the source the row cites. If it does not exist or does not say this, the row is WRONG.
-2. Read the claim in the row (what, detail, label, text) against the source.
+2. Read the claim in the row (what, detail, label, text) against the source. Where the row
+   describes behaviour and the source is a document, also read the code or the configuration
+   for it: a document can be behind the code.
 3. Give one verdict: CORRECT, IMPRECISE (true but misleading or too strong), WRONG, or
    CANNOT CHECK (say what you would need).
 
