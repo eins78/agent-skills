@@ -1,4 +1,4 @@
-# The drawing-set form
+# The drawing set
 
 The starter page (`templates/explainer.template.html`) is a working drawing set. This file says what each piece is for and how to adapt it. Read it together with the page's source: the script is commented at every mechanism.
 

@@ -37,8 +37,7 @@ State the subject, the two readers (one needs the gist, one must judge the detai
 
 | Decision | Default | Change it when |
 |---|---|---|
-| Form | Drawing set | The reader must understand one mechanism in depth and the owner asks for that depth: essay form |
-| Stepping axis | One request or one piece of work through the system | The question is "how did it grow" (time) or "today against proposed" (build order) |
+| Stepping axis | One request or one piece of work through the system. A "how does it work, step by step" request is this axis: a workflow is a stepped drawing | The question is "how did it grow" (time) or "today against proposed" (build order) |
 | Scope | The system in full; neighbours it uses but does not own as one hatched area | The system has more than about 40 parts: one sheet per subsystem |
 | Parts that do not exist | Drawn, marked, with a switch that hides them | Never hidden by default: absence is information |
 | What must stay out | **Ask.** There is no default | The owner answers; the answer goes into `boundary.txt` |
@@ -90,8 +89,6 @@ The build needs [Node.js](https://nodejs.org/) 22 or newer and nothing else. It 
 - **Run `--verify-sources` whenever the sources are paths in a repository you have.** Without it the build proves only that a source is stated, not that it exists.
 - **Adapt the starter page to the task**: its sheets, its step axis, its legend, its words. The schematic look (paper and blueprint surfaces, the three typefaces, designators, the status marks) is part of this skill; every explainer starts from it. Details: `${CLAUDE_SKILL_DIR}/references/drawing-set.md`. The page rules it already follows: `${CLAUDE_SKILL_DIR}/references/page-rules.md`.
 - **Write `NOTES.md` beside the page**: purpose and readers; the sheet list; what was left out; each source repository with the commit it was read at; how to rebuild; every number and date that will go stale, and where it comes from.
-
-For the essay form there is no starter page. Read `${CLAUDE_SKILL_DIR}/references/essay.md` first.
 
 ## 4. The rules
 

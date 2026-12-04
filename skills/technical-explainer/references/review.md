@@ -46,7 +46,7 @@ Rules for the author:
 
 ## The fresh-reader pass
 
-Useful for every page, needed for an essay. A reader who has never seen the system reads the page and says where they stopped understanding.
+Useful for every page. A reader who has never seen the system reads the page and says where they stopped understanding.
 
 ```
 You have never seen the system this page explains. Read the page from the top, once, as its

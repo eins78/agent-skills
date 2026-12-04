@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Teaches an agent to turn one system, existing or proposed, into a page that a reader who does not know the system can step through and trust. The skill is a method (frame, collect facts with sources, build, review) plus a working starter page in the drawing-set form and a build script that checks the fact tables before it writes them into the page.
+Teaches an agent to turn one system, existing or proposed, into a page that a reader who does not know the system can step through and trust. The skill is a method (frame, collect facts with sources, build, review) plus a working starter page and a build script that checks the fact tables before it writes them into the page.
 
-It covers two forms. The drawing set (title block, numbered sheets, one master schematic with a state per step, part cards) has the starter page. The essay (a long page with many small figures) has a reference file with rules and no template.
+The page is a drawing set: a title block, numbered sheets, one master schematic with a state per step, and part cards. A request for "how does it work, step by step" is served by the same page: a workflow is a stepped drawing.
 
 Not in scope: decision pages, research reports, experiment results, and the short explaining part inside a decision page. `SKILL.md` names these as other kinds of page and needs no other skill for them.
 
@@ -22,7 +22,6 @@ skills/technical-explainer/
 ├── README.md                        # this file
 ├── references/
 │   ├── drawing-set.md               # the pieces of the starter page and how to adapt them
-│   ├── essay.md                     # the essay form: rules, no template
 │   ├── review.md                    # fact-check and fresh-reader briefs, the look at the page
 │   ├── shareable-copy.md            # boundary.txt, and making a copy to share
 │   └── page-rules.md                # layout, surfaces, type, wording, links, drawing, controls
@@ -64,7 +63,7 @@ What else was done for version `1.0.0-beta.1`:
 - **Contrast** of every token against the sheet on both surfaces, computed with the [WCAG](https://www.w3.org/TR/WCAG22/) contrast formula: text tokens 4.6 to 1 or more, marks 3.1 to 1 or more.
 - **A baseline without the skill and a run with it**, on the same task (an explainer for a public repository). See "What the test runs showed" below.
 
-Not tested: the essay reference (no essay was built with it), publishing as an Artifact, a page in a language other than English, a system with more than 14 parts in the starter's layout, browsers other than Chromium.
+Not tested: publishing as an Artifact, a page in a language other than English, a system with more than 14 parts in the starter's layout, browsers other than Chromium.
 
 ## What the test runs showed
 
@@ -96,7 +95,7 @@ Open after the run: with 68 links, the overview step cuts most wire labels with 
 
 The pattern comes from six explainers built between October and November 2026, on seven pages:
 
-- a long illustrated essay on how a semantic search stack works, inspired by Bartosz Ciechanowski's [Mechanical Watch](https://ciechanow.ski/mechanical-watch/), and its copy for publication;
+- a long illustrated page on how a semantic search stack works, with many small interactive figures, and its copy for publication. The interaction rules (nothing on hover only, a pause button on everything that moves) come from it;
 - [a drawing set of a personal agent system](https://claude.ai/artifact/NuqLAVBgfkWQdMX7zZtWWq), the first page with the schematic look, the fact tables and the checking build script. `build.mjs` and the starter page are a rewrite of its mechanics for an invented system;
 - a monitoring-stack explainer for two audiences, which reused that frame with a new step axis;
 - three explainers made at work in the same style: for a search feature, a customer feature and a forms application. One of them added the status marks for planned parts.
@@ -107,7 +106,6 @@ The rules in `SKILL.md` are the corrections those pages needed. The rule that a 
 
 - **Only the build is a gate.** `build.mjs` cannot be passed without doing the work. The other items under "Gates before the link goes out" (the look at 390 px, the keyboard pass, the fact-check by another agent) are rules: nothing stops an agent that skips them. A render gate script is planned; it needs a browser library, which would be the skill's first dependency.
 - **`--verify-sources` proves that a source exists, not that it says what the row claims.** That is the fact-check's job.
-- **No essay starter page.** The essay form has rules only.
 - **The exact typefaces are not embedded.** The starter names them and falls back to system faces, so that it loads nothing. Embedding them is described in `references/page-rules.md` and left to the user.
 - **The concept colours were measured for contrast, not tested for colour-blind separation.** The page never relies on colour alone.
 - **A time axis is described, not built.** The starter steps through a flow. `references/drawing-set.md` says how to add `since` and `until`.
