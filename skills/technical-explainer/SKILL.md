@@ -130,7 +130,7 @@ Each item is a thing you did, with its evidence in your report. None can be answ
 - [ ] The page was opened at 390 px width in light AND in dark: no sideways scroll of the body, no cut text
 - [ ] Every control was used with the keyboard only: step, open a part, close it, the hide switch
 - [ ] The browser console is empty, and the page loaded nothing from another host
-- [ ] An agent that did not write the page checked every fact against its source (brief: references/review.md)
+- [ ] An agent that did not write the page checked every fact against its source (brief: `${CLAUDE_SKILL_DIR}/references/review.md`)
 - [ ] What the fact-check found is fixed in the tables, and the build ran again
 ```
 
@@ -144,7 +144,7 @@ The page is one HTML file. It opens from a disk, from a repository or from any w
 
 ### Publish as a Claude Artifact (optional)
 
-Only when the owner asks for a link and the agent has a tool that publishes a [Claude Artifact](https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them). Nothing else in this skill needs it. The host changes three things; for the rest, follow the host's own page contract:
+Only when the owner asks for a link and the agent has a tool that publishes a [Claude Artifact](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them). Nothing else in this skill needs it. The host changes three things; for the rest, follow the host's own page contract:
 
 - The host supplies the document skeleton. Publish the page's content without its own `<!doctype>`, `<html>`, `<head>` and `<body>` tags, if the host's contract says so.
 - Fonts and scripts load only from the hosts the contract allows. The starter page loads nothing, so it passes as it is.

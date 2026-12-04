@@ -49,9 +49,9 @@ Three faces, each with one job:
 
 | Face | Starter's stack begins with | Used for |
 |---|---|---|
-| A condensed display face | Barlow Condensed | The title, sheet headings, step titles, big numbers |
-| A body face | Barlow | Paragraphs, names of parts |
-| A monospace face | JetBrains Mono | Every label, number, id, designator, source and date |
+| A condensed display face | [Barlow Condensed](https://fonts.google.com/specimen/Barlow+Condensed) | The title, sheet headings, step titles, big numbers |
+| A body face | [Barlow](https://fonts.google.com/specimen/Barlow) | Paragraphs, names of parts |
+| A monospace face | [JetBrains Mono](https://www.jetbrains.com/lp/mono/) | Every label, number, id, designator, source and date |
 
 - The starter names these faces and loads none. A reader who has them installed sees them; every other reader sees the next face in the stack (a condensed system face, the system's text face, the system's monospace face). The layout is measured with the face that is in use, so it holds either way.
 - To show the exact faces to every reader, embed them in the page as `@font-face` rules with `data:` URLs. All three are under the [SIL Open Font License](https://openfontlicense.org/), which allows that. Do not link a font host from a page that must work from a disk.

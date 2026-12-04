@@ -9,7 +9,8 @@
  * starter page and its tables to a temporary folder, breaks one thing at a time,
  * and expects build.mjs to exit 1 and name the right check. It also fails when
  * build.mjs has a check for which no breaking case is listed here, and when the
- * shipped starter page is out of date against its tables.
+ * shipped starter page is out of date against its tables. In the other direction
+ * it proves that honest sources pass: a gate that stops correct work gets switched off.
  *
  * Exit 0: every case behaved. Exit 1: at least one did not.
  * Node built-ins only. The `sources` cases also need git; without git they are
@@ -138,6 +139,10 @@ const CASES = [
     break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'shop/basket/pay.py:99999' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
   },
   {
+    check: 'sources', name: 'a missing file under a folder with an @ in its name',
+    break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'packages/@scope/missing.ts:3' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
+  },
+  {
     check: 'sources', name: 'a cited commit that does not exist',
     break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'deadbeefdeadbeef' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
   },
@@ -187,7 +192,62 @@ for (const c of CASES) {
   }
 }
 
-// 4. No check of build.mjs is without a breaking case.
+// 4. Honest sources pass. A gate that also stops correct work gets switched off.
+/** @type {{ name: string, source: string }[]} */
+const HONEST = [
+  { name: 'a path that holds a guess word', source: 'src/inference/server.py:3' },
+  { name: 'a file named todo', source: 'docs/todo.md:1-4' },
+  { name: 'a link with a query string', source: 'https://example.org/spec?rev=3' },
+  { name: 'a folder name with an @', source: 'packages/@scope/x.ts:3@r2' },
+  { name: 'a path, a commit and a link in one cell', source: 'docs/unknown-hosts.md:2; 0123abc; https://example.org/a?b' },
+]
+for (const h of HONEST) {
+  const dir = freshCopy()
+  addRow(dir, 'parts', part({ source: h.source }))
+  const r = build([dir, '--check'])
+  // The copy is stale after the new row, so "passes" here means: the only problem is [stale].
+  const others = r.out.split('\n').filter((l) => /^\[/.test(l) && !l.startsWith('[stale]'))
+  report(others.length === 0, `honest source passes: ${h.name}${others.length ? `\n${others.join('\n')}` : ''}`)
+  rmSync(dir, { recursive: true, force: true })
+}
+
+// 5. The same two properties on generated input, from a fixed seed so a failure can be repeated.
+{
+  let seed = 20261204
+  const rnd = (/** @type {number} */ n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
+  const pick = (/** @type {string[]} */ list) => list[rnd(list.length)]
+  const SEG = ['src', 'todo', 'inference', 'guess', 'assumed', 'probably', 'unknown', 'lib', '@scope', 'estimate-v2', 'tbd']
+  const EXT = ['.py', '.md', '.ts', '.sql', '.cron']
+  const honestItem = () => {
+    const form = rnd(4)
+    if (form === 0) return `https://example.org/${pick(SEG)}?${pick(SEG)}=${rnd(99)}`
+    if (form === 1) return Array.from({ length: 7 + rnd(34) }, () => '0123456789abcdef'[rnd(16)]).join('')
+    const path = `${Array.from({ length: 1 + rnd(3) }, () => pick(SEG)).join('/')}/${pick(SEG)}${pick(EXT)}`
+    const line = rnd(2) ? `:${1 + rnd(400)}${rnd(3) === 0 ? `-${401 + rnd(50)}` : ''}` : ''
+    return `${path}${line}${rnd(4) === 0 ? `@r${rnd(9)}` : ''}`
+  }
+  const dir = freshCopy()
+  for (let i = 0; i < 80; i++) addRow(dir, 'links', ['basket', 'mailer', `generated ${i}`, Array.from({ length: 1 + rnd(3) }, honestItem).join('; ')])
+  const all = build([dir, '--check'])
+  const others = all.out.split('\n').filter((l) => /^\[/.test(l) && !l.startsWith('[stale]'))
+  report(others.length === 0, `80 generated honest source cells pass${others.length ? `\n${others.join('\n')}` : ''}`)
+  rmSync(dir, { recursive: true, force: true })
+
+  const GUESSY = ['assumed', 'inferred', 'a guess', 'estimated', 'probably', 'unknown', 'unverified', 'TBD', 'todo', 'from memory']
+  let caught = 0
+  const missed = []
+  for (let i = 0; i < GUESSY.length; i++) {
+    const text = rnd(2) ? `${GUESSY[i]} from the ${pick(['folder name', 'old diagram', 'team chat'])}` : `the ${pick(['config', 'runbook'])}, ${GUESSY[i]}`
+    const d = freshCopy()
+    addRow(d, 'links', ['basket', 'mailer', 'guessed', rnd(2) ? text : `${honestItem()}; ${text}`])
+    if (build([d]).out.includes('[assumed]')) caught++
+    else missed.push(text)
+    rmSync(d, { recursive: true, force: true })
+  }
+  report(caught === GUESSY.length, `${caught} of ${GUESSY.length} generated guess sources are rejected${missed.length ? `: missed ${missed.join(' | ')}` : ''}`)
+}
+
+// 6. No check of build.mjs is without a breaking case.
 const ids = build(['--list-checks']).out.trim().split('\n').map((l) => l.split('\t')[0])
 const proven = new Set(CASES.map((c) => c.check))
 for (const id of ids) if (!proven.has(id)) report(false, `[${id}] has no breaking case in gate-test.mjs`)

@@ -61,8 +61,24 @@ const NAMES = /** @type {(keyof typeof TABLES)[]} */ (Object.keys(TABLES))
 const STATUSES = ['built', 'in-progress', 'planned', 'outlook', 'removed']
 const PAGE_KEYS = ['title', 'lead', 'drawing', 'revision', 'date', 'status', 'source']
 const ID = /^[a-z0-9][a-z0-9-]*$/
-/** Words that say "nobody read this". A fact with such a source is an assumption. */
+/**
+ * Words that say "nobody read this". A fact with such a source is an assumption.
+ * The test runs on free text only: a path such as src/inference/server.py:3 and a
+ * link with a query string are honest sources that happen to hold such a word.
+ */
 const GUESS = /\b(assum\w*|infer\w*|guess\w*|estimat\w*|probabl\w*|unknown|unverified|tbd|todo|from memory)\b|\?/i
+const LINK = /^https?:\/\/\S+$/
+const COMMIT = /^[0-9a-f]{7,40}$/
+/**
+ * A path, then an optional line or line range, then an optional revision label.
+ * The label has no slash, so an @ inside a folder name (packages/@scope/x.ts) stays part of the path.
+ */
+const PATH = /^([^\s?]+?)(?::(\d+)(?:-(\d+))?)?(?:@([^\s/:@]+))?$/
+
+/** @param {string} cell @returns {string[]} the items of a source cell */
+const sourceItems = (cell) => cell.split(';').map((s) => s.trim()).filter(Boolean)
+/** @param {string} item @returns {boolean} true when the item is free text and not a link, a commit or a path */
+const isFreeText = (item) => !LINK.test(item) && !COMMIT.test(item) && !(PATH.test(item) && /[/.]/.test(item))
 
 /** @typedef {{ head: string[], rows: Record<string, string>[], raw: string }} Table */
 /** @typedef {{ label: string, test: (text: string) => boolean }} Term */
@@ -205,7 +221,10 @@ for (const name of NAMES) {
   if (!TABLES[name].sourced) continue
   for (const r of t[name].rows) {
     if (!r.source) bad('source', at(name, r), 'no source; say where this fact was read')
-    else if (GUESS.test(r.source)) bad('assumed', at(name, r), `the source "${r.source}" admits a guess; read the fact, or state the assumption in the assumed column of the part`)
+    else {
+      const guess = sourceItems(r.source).find((item) => isFreeText(item) && GUESS.test(item))
+      if (guess) bad('assumed', at(name, r), `the source "${guess}" admits a guess; read the fact, or state the assumption in the assumed column of the part`)
+    }
   }
 }
 
@@ -306,14 +325,14 @@ function verifySources(repo) {
   for (const name of NAMES) {
     if (!TABLES[name].sourced) continue
     for (const r of t[name].rows) {
-      for (const item of r.source.split(';').map((s) => s.trim()).filter(Boolean)) {
-        if (/^https?:\/\//.test(item)) { count.links++; continue }
-        if (/^[0-9a-f]{7,40}$/.test(item)) {
+      for (const item of sourceItems(r.source)) {
+        if (LINK.test(item)) { count.links++; continue }
+        if (COMMIT.test(item)) {
           count.commits++
           if (!git(['cat-file', '-e', `${item}^{commit}`])) bad('sources', at(name, r), `commit ${item} is not in ${repo}`)
           continue
         }
-        const m = item.match(/^([^\s:@]+)(?::(\d+)(?:-(\d+))?)?(?:@(\S+))?$/)
+        const m = item.match(PATH)
         if (!m) { bad('sources', at(name, r), `"${item}" is not a path, a commit or a link`); continue }
         const [, path, from, to] = m
         const file = resolve(root, path)

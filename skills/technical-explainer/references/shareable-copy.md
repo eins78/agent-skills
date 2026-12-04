@@ -34,7 +34,7 @@ When the boundary takes a name away, the page still has to explain the system. R
 3. **Run the build.** It fails on every hit. Change the rows: a role for a name, a count for a list.
 4. **Look for what a list cannot find**: a screenshot, a figure built from private data, an example that only makes sense with the private data. Replace private data by a harmless subset, and rework the sections that depended on it.
 5. **Check the sources.** A source cell is reader text. A private path becomes "internal design note, revision 3", or the row cites a public source.
-6. **Search the finished file once more** for every removed term, by hand or with `grep`, and report the list of terms you searched for and the count of hits (zero).
+6. **Search the finished file once more** for every removed term, by hand or with [grep](https://www.gnu.org/software/grep/), and report the list of terms you searched for and the count of hits (zero).
 7. **Hand the copy to the owner.** Publishing and sharing are the owner's steps.
 
 The copy is a second page with its own revision and its own notes file. A later change to the original does not reach it by itself; `NOTES.md` of the copy says which revision of the original it was made from.

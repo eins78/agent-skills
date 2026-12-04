@@ -10,7 +10,7 @@ Not in scope: decision pages, research reports, experiment results, and the shor
 
 ## Tier
 
-Publishable. The skill stands alone: it carries its own page rules and depends on no other skill. The page it produces is plain self-contained HTML. Publishing the page as a [Claude Artifact](https://support.claude.com/en/articles/9487310-what-are-artifacts-and-how-do-i-use-them) is one optional section and the only place where a host-specific tool is named.
+Publishable. The skill stands alone: it carries its own page rules and depends on no other skill. The page it produces is plain self-contained HTML. Publishing the page as a [Claude Artifact](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them) is one optional section and the only place where a host-specific tool is named.
 
 The schematic look (paper and blueprint surfaces, three typefaces, reference designators, status marks) is part of the skill. There is no theme layer. A user adapts the starter page to the task.
 
@@ -53,12 +53,15 @@ Run after any change to the scripts, the tables or the starter page:
 node skills/technical-explainer/scripts/gate-test.mjs
 ```
 
-It checks that the shipped starter passes and is up to date against its tables, that a copy with real files behind its sources passes `--verify-sources`, and that each of 33 broken copies fails with the right check id and leaves the page unchanged. It fails when `build.mjs` has a check with no breaking case.
+It checks that the shipped starter passes and is up to date against its tables, that a copy with real files behind its sources passes `--verify-sources`, and that each of 34 broken copies fails with the right check id and leaves the page unchanged. It fails when `build.mjs` has a check with no breaking case.
+
+It also proves the other direction, because a gate that stops correct work gets switched off: five honest sources that look suspicious pass (a path with the word "inference", a file named `todo.md`, a link with a query string, a folder named `@scope`), and so do 80 source cells generated from a fixed seed, while 10 generated guesses are rejected. The generated cases are a plain seeded loop, not a property-testing library, because the scripts take no dependency.
 
 What else was done for version `1.0.0-beta.1`:
 
-- **The starter page in a browser** ([Playwright](https://playwright.dev/) through an MCP server, Chromium): 390 px and 1280 px, light and dark; the body does not scroll sideways at 390 px; one network request (the page itself); an empty console; every control used by keyboard, including focus into the card and back.
-- **Contrast** of every token against the sheet on both surfaces, computed with the WCAG formula: text tokens 4.6 to 1 or more, marks 3.1 to 1 or more.
+- **The starter page in a browser** ([Playwright](https://playwright.dev/) through an [MCP](https://modelcontextprotocol.io/) server, [Chromium](https://www.chromium.org/)): 390 px and 1280 px, light and dark; the body does not scroll sideways at 390 px; one network request (the page itself); an empty console; every control used by keyboard, including focus into the card and back. That browser tool refuses `file:` addresses, so these checks ran against a local web server. Opening from a disk was checked apart, with a headless Chromium that printed the rendered page: the script ran and drew all 14 parts.
+- **The fixed starter with a larger system's tables** (40 parts, 69 links, 8 steps, no planned part) at 390 px: eight step buttons of 42 by 44 px, no hide switch, no sideways scroll, an empty console.
+- **Contrast** of every token against the sheet on both surfaces, computed with the [WCAG](https://www.w3.org/TR/WCAG22/) contrast formula: text tokens 4.6 to 1 or more, marks 3.1 to 1 or more.
 - **A baseline without the skill and a run with it**, on the same task (an explainer for a public repository). See "What the test runs showed" below.
 
 Not tested: the essay reference (no essay was built with it), publishing as an Artifact, a page in a language other than English, a system with more than 14 parts in the starter's layout, browsers other than Chromium.

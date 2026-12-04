@@ -64,7 +64,7 @@ A subagent that works inside a repository with agent instruction files is not a 
 
 ## After a revision: check only the diff
 
-A second full fact-check costs as much as the first and finds little. After a revision, give the checker the changed rows (`git diff` on `data/`) and the changed sentences, with the same brief. Corrections are where new errors enter: on one page, six sentences that were rewritten after a review held two new wrong claims.
+A second full fact-check costs as much as the first and finds little. After a revision, give the checker the changed rows ([git](https://git-scm.com/) `diff` on `data/`) and the changed sentences, with the same brief. Corrections are where new errors enter: on one page, six sentences that were rewritten after a review held two new wrong claims.
 
 ## The text-dump trap
 
