@@ -19,9 +19,9 @@
 # ceiling below. curl --max-filesize can. See the research dossier at
 # research/2026-07-26-source-archival/ for the full evaluation.
 #
-# NEVER fails a dossier. An unreachable host, a 403, a TLS error or an
-# over-cap response all produce an index row with a status and reason, and
-# exit 0. A missing archiver is not an error.
+# NEVER fails a dossier. An unreachable host, a 403 (`refused`), a TLS error or
+# an over-cap response (`capped`) all produce an index row with a status and
+# reason, and exit 0. A missing archiver is not an error.
 #
 # Usage:
 #   archive-source.sh <url> <citation-id> <sources-dir> [options]
@@ -177,7 +177,9 @@ if [[ ! -f "$index" ]]; then
     echo
     echo "Status values: \`ok\`, \`thin-capture\` (page is likely JS-rendered — the"
     echo "capture is a shell; re-capture manually with a browser or single-file-cli),"
-    echo "\`capped\` (exceeded the size ceiling; not stored), \`unavailable\` (fetch failed)."
+    echo "\`capped\` (exceeded the size ceiling; not stored), \`refused\` (the host or a proxy"
+    echo "answered with an HTTP error such as 403; the status is recorded, nothing stored),"
+    echo "\`unavailable\` (fetch failed)."
     echo
     echo "$INDEX_HEADER"
     echo "$INDEX_RULE"
@@ -237,17 +239,36 @@ fi
 
 if [[ -z "$tool" ]]; then
   tool="curl"
+  # -w reports the final response status and, for an https URL behind a proxy,
+  # the proxy's answer to the CONNECT tunnel request (a refusing proxy yields
+  # http_code 000 and http_connect 403). Without -f an origin 4xx/5xx exits 0
+  # with the error page as the body, so the status is checked below.
   set +e
-  curl -sSL \
+  meta=$(curl -sSL \
     --max-time "$TIMEOUT" \
     --max-filesize "$MAX_BYTES" \
     --max-redirs "$MAX_REDIRS" \
     --user-agent "dossier-archive/1 (+offline verification copy)" \
-    -o "$html" "$url" 2>/dev/null
+    -o "$html" -w '%{http_code} %{http_connect}' "$url" 2>/dev/null)
   rc=$?
   set -e
-  if [[ $rc -eq 56 ]]; then
-    # curl enforces --max-filesize MID-STREAM and leaves the truncated bytes on
+  http_code="${meta%% *}"
+  connect_code="${meta##* }"
+  refused_code=""
+  if [[ "$connect_code" =~ ^[0-9]+$ && "$connect_code" -ge 400 ]]; then
+    refused_code="$connect_code"
+  elif [[ "$http_code" =~ ^[0-9]+$ && "$http_code" -ge 400 ]]; then
+    refused_code="$http_code"
+  fi
+  if [[ -n "$refused_code" ]]; then
+    # The host or a proxy said no. The body, if any, is an error page — not the
+    # cited source — so it is not kept. Recorded apart from `capped` and
+    # `unavailable`: "blocked" and "too big" call for different follow-up.
+    rm -f "$html"
+    status="refused"
+    note="HTTP ${refused_code}"
+  elif [[ $rc -eq 63 ]]; then
+    # curl enforces --max-filesize (exit 63) and may leave truncated bytes on
     # disk. Storing that would silently archive half a page.
     rm -f "$html"
     status="capped"
