@@ -69,7 +69,9 @@ dossier/
 ├── scripts/
 │   └── archive-source.sh             # Depth-0 source capture + index append (no required deps)
 ├── tests/
-│   └── test-commit-gate.sh           # Scratch-repo proof of dossier-commit-gate.sh, both directions
+│   ├── test-commit-gate.sh           # Scratch-repo proof of dossier-commit-gate.sh, both directions
+│   ├── test-archive-source.sh        # Loopback-stub proof of archive-source.sh statuses + the empty-index gate case
+│   └── stub-http.py                  # Test-only 127.0.0.1 server used by the above
 └── templates/
     ├── dossier.md                    # DECISION genre: ranked options + recommendation
     └── report.md                     # RESEARCH genre: survey spine, subject-shaped headings,
@@ -108,6 +110,13 @@ To verify the skill works:
    ```
 
    Builds scratch repos and pipes `{"tool_input":{"command":"git commit …"}}` into `dossier-commit-gate.sh`. Proves both directions of the gate: an unreviewed `DOSSIER-*.md` is denied (exit 2) and a dispositioned review passes; a conflicted merge that only integrates an unreviewed dossier from the other branch is allowed, while a dossier added by hand during that same merge is still denied — and the denial names the hand-added file, not the integrated one. A pure rename (`R100`) of an unreviewed dossier is allowed; a rename that also edits it, or a new dossier staged beside a rename, is still denied. Manual extras not covered by the script: a `review-*.md` whose finding has no `**Disposition:**` line must fail with the count mismatch; ballot files must pass untouched.
+5c. **Source archival statuses (scripted, not run by `pnpm test`):**
+
+   ```bash
+   bash skills/dossier/tests/test-archive-source.sh
+   ```
+
+   Needs `python3`. A 403 from the origin and a proxy refusing the https `CONNECT` tunnel are each recorded as `refused (HTTP 403)` with no capture stored; an over-cap body is `capped`; a normal page is `ok`. Also checks that `sources-index-consistency.sh` accepts an empty or header-only `index.md`, and rejects an empty index beside a captured file with a message naming it.
 6. **Ballot test:** Ask for a comparison requiring a decision — verify the `ballot` skill's per-reviewer template is used.
 7. **Session test:** After dossier delivery, ask a follow-up question — verify session stays open.
 8. **Source archival (manual, not run by `pnpm test`):**
@@ -133,7 +142,7 @@ To verify the skill works:
 - **Alerting-level gate.** PostToolUse fires *after* file write; exit 2 feeds stderr back to Claude but a motivated agent can ignore. Two gates remain (`ballot-filename.sh`, `sources-index-consistency.sh`) after the polish and preflight passes removed six others. PreToolUse rigor is documented future work; `ballot-filename.sh` is the cheapest upgrade candidate (filename is in `tool_input.file_path` before write).
 - **JS-rendered sources cannot be captured.** Neither `curl` nor `monolith` executes JavaScript, so a client-rendered page archives as an empty shell. The skill detects this (`thin-capture`, via an awk text-length probe validated against real pages) and points at `single-file-cli` for a manual capture, but it cannot fix it. A headless browser is the real answer and is too heavy to require. Deliberate trade-off, not an oversight.
 - **Archival coverage is not enforced.** The gate checks that the archive is *self-consistent*, never that every citation was captured — a coverage gate would hard-fail on a machine where nothing could be fetched, which is exactly the adopter this skill must not break. So a dossier can ship with zero archived sources and pass every gate. Reviewed by checklist item 10 instead.
-- **`archive-source.sh` has no test suite.** Verified by the manual scenarios above (including a stock-`PATH` run) rather than by automated tests. A `tests/` dir following the `pandoc` skill's pattern is the natural next step.
+- **`archive-source.sh` is tested for status classification only.** `tests/test-archive-source.sh` runs it against a loopback stub for the origin-403, proxy-CONNECT-403, over-cap and normal-page cases. Everything else (monolith, pandoc, Wayback, thin-capture) is covered by the manual scenarios above. The test does not exercise `monolith`: if it is installed and succeeds on an HTTP error page, that path bypasses the `refused` check.
 - ~~**Checklist discipline depends on the reviewer.**~~ **CLOSED 2026-08-08 by the REVIEW stage.** This limitation was recorded months before it fired, along with the fix ("seed a subagent test scenario that runs the checklist"). It fired anyway: the author of review-checklist item 12 shipped a dossier violating item 12 roughly two hours after writing it. Diagnosis on the day: the DELIVER instruction was a *rule* — "did I run the checklist?" was answerable without doing the work. Now a stage with a PreToolUse commit gate. The residual risk moved rather than vanished: see the review-artifact entry below.
 - **The review gate cannot prove the review is current.** It checks that a review artifact exists and that every finding is dispositioned — file-level facts. A dossier substantially rewritten after its review still passes; staleness (>14 days between review date and dossier mtime) is a warning, never a block. Deliberate: an mtime gate would fire on every properly-executed review, because the correct workflow is review → findings → fix, which leaves the dossier newer than the review by construction.
 - **The review artifact could decay into box-ticking.** If findings become perfunctory, this becomes the rule it replaced. The disposition requirement resists it — writing "waived because X" is harder to fake than "checklist run" — but it is a softer defence than the gate itself. Worth watching over the first several dossiers.

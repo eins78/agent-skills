@@ -95,7 +95,8 @@ Status values:
 | `ok` | Captured, and the page has real text content |
 | `thin-capture` | Captured, but almost no readable text — a JS-rendered page or a bot-challenge interstitial. See §JS-rendered pages |
 | `capped` | Exceeded the size ceiling; not stored |
-| `unavailable` | Fetch failed; the reason is recorded inline |
+| `refused` | The host, or a proxy refusing the https tunnel, answered with an HTTP error (`refused (HTTP 403)`); the error page is not stored. Retry from a network that can reach the source, or capture it by hand |
+| `unavailable` | Fetch failed without an HTTP answer (DNS, TLS, timeout); the reason is recorded inline |
 
 ---
 
@@ -169,5 +170,7 @@ Two things worth knowing before committing an archive:
 A referenced file that **git is ignoring** counts as present. This is what makes the public-repo rule above workable: with `sources/*.html` gitignored, a fresh clone has `index.md` and the `.md` extractions but none of the page bodies, and the index still names them. That is correct, not broken — the index is *supposed* to record what was captured even where the blob isn't redistributed. A missing file that is *not* ignored still fails.
 
 It is a **consistency** gate, not a **coverage** gate. It never asks "was every citation archived?" — that question has no safe answer on a machine where no archiver could run, and a gate that blocks a dossier over an uncapturable source would violate the whole degrade-gracefully premise. It silently passes when there is no `sources/` directory, and when `sources/` exists but `index.md` hasn't been written yet (archival mid-flight).
+
+An `index.md` with **no rows** — empty, or only the header because every capture was `refused` or `capped` — is **consistent**, and passes. The gate asks whether the index and the folder agree, and an index that claims nothing next to a folder that holds nothing agrees. Failing it would punish exactly the sandboxed machine this skill is meant to degrade gracefully on. An empty index beside captured files still fails, and the message names the files that lack a row.
 
 What it catches is the failure that actually makes an archive worthless: files with no provenance, or an index pointing at nothing.
