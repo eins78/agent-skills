@@ -44,7 +44,10 @@ sources="$dir/sources"
 [[ -d "$sources" ]] || exit 0
 [[ -f "$sources/index.md" ]] || exit 0
 
-# Files referenced by index rows. Column 5 of the pipe table is the File cell,
+# Files referenced by index rows. An index with no rows (empty, or only the
+# header — every capture so far was refused or capped) references nothing and is
+# consistent: `grep` finding no match must not fail the pipeline under pipefail.
+# Column 5 of the pipe table is the File cell,
 # holding zero or more markdown links: "[name.html](name.html), [name.md](...)".
 # archive-source.sh escapes literal pipes as %7C so the table stays parseable.
 referenced=$(
@@ -53,7 +56,7 @@ referenced=$(
     $2 ~ /^ *ID *$/   { next }   # header
     NF >= 10          { print $5 }
   ' "$sources/index.md" \
-  | grep -o '](\([^)]*\))' 2>/dev/null \
+  | { grep -o '](\([^)]*\))' 2>/dev/null || true; } \
   | sed -e 's/^](//' -e 's/)$//' \
   | sort -u
 )
