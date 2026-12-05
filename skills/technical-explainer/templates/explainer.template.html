@@ -48,8 +48,8 @@ body {
 .wrap { max-width: 1240px; margin: 0 auto; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); padding-block: 20px 72px; display: grid; gap: 20px; }
 .wrap > * { min-width: 0; }
 button { font: inherit; color: inherit; }
-/* Long words break by the rules of the page's language, which the script sets from page.tsv. */
-p, li { hyphens: auto; }
+/* Words of 12 letters and more break by the rules of the page's language, which the script sets from page.tsv. */
+p, li { hyphens: auto; -webkit-hyphenate-limit-before: 4; -webkit-hyphenate-limit-after: 4; hyphenate-limit-chars: 12 4 4; }
 code { font: 400 .92em var(--f-mono); overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
@@ -507,7 +507,7 @@ n	title	text	parts	source
   const KEY = 'explainer:' + w('drawing');
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(KEY + ':' + k); localStorage.setItem(KEY + ':' + k, v); } catch (e) { /* storage blocked: the page works without it */ } return null; };
   // With every part built there is nothing to hide: the switch, its counter and its legend line step aside.
-  const anyMissing = P.some((p) => !exists(p));
+  const anyMissing = P.some((p) => !exists(p)) || L.some((l) => !linkLive(l));
   HIDE = anyMissing && store('hide') === '1';
   document.querySelectorAll('#st-hide, .cap-n .pl, .lg-pl').forEach((el) => { el.hidden = !anyMissing; });
   const visible = (p) => !HIDE || exists(p);
@@ -518,7 +518,7 @@ n	title	text	parts	source
     const m = new Map();
     for (const l of L) {
       const a = byId.get(l.from), b = byId.get(l.to);
-      if (a.area === b.area || !visible(a) || !visible(b) || !inFocus(a, si) || !inFocus(b, si)) continue;
+      if (a.area === b.area || !visible(a) || !visible(b) || (HIDE && !linkLive(l)) || !inFocus(a, si) || !inFocus(b, si)) continue;
       const k = pairKey(a.area, b.area);
       if (!m.has(k)) { const [x, y] = k.split('|'); m.set(k, { a: x, b: y, ab: false, ba: false, labels: [], live: false }); }
       const e = m.get(k), live = linkLive(l);

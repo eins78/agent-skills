@@ -33,7 +33,7 @@ const CHECKS = /** @type {const} */ ({
   values: 'a kind, area, status or owned value is not one of the allowed values',
   refs: 'a link or a step names a part that does not exist, or a link is doubled',
   steps: 'the steps are not numbered 1, 2, 3 … or a step has no parts',
-  reach: 'a part is in no step, so the parts list never shows it',
+  reach: 'a part is in no step, so it is dimmed at every step and the parts list never shows it',
   source: 'a part, link or step has no source',
   assumed: 'a source cell admits a guess; an assumption belongs in the assumed column',
   page: 'a required key of the page table is missing or empty, or the date is not a date',
@@ -228,7 +228,7 @@ t.steps.rows.forEach((s, i) => {
   if (s.parts !== '*') for (const id of ids) if (!partIds.has(id)) bad('refs', at('steps', s), `"${id}" is not a part`)
 })
 if (!t.steps.rows.length) bad('steps', 'data/steps.tsv', 'no steps; the page needs at least one state to show')
-// The parts list shows the parts of the current step. A part in no step is on no screen of the page.
+// The parts list and the counters show the parts of the current step. A part in no step is drawn dimmed at every step and is in no list.
 if (t.steps.rows.length && !t.steps.rows.some((s) => s.parts === '*')) {
   const stepped = new Set(t.steps.rows.flatMap((s) => s.parts.split(' ').filter(Boolean)))
   for (const p of t.parts.rows) if (!stepped.has(p.id)) bad('reach', at('parts', p), `"${p.id}" is in no step; name it in a step, or add a step with * for all parts`)
@@ -265,7 +265,10 @@ if (pagePath) {
   for (const m of html.matchAll(/\bw\('([a-z0-9_-]+_)' \+/g)) {
     const prefix = m[1]
     if (prefix === 'theme_') for (const x of ['auto', 'light', 'dark']) used.add(prefix + x)
-    else for (const p of t.parts.rows) if (prefix === 'st_' || p.status !== 'built') used.add(prefix + p.status)
+    else {
+      for (const p of t.parts.rows) if (prefix === 'st_' || p.status !== 'built') used.add(prefix + p.status)
+      for (const l of t.links.rows) if (prefix === 'st_' && l.status) used.add(prefix + l.status)
+    }
   }
   for (const key of used) if (!pageKeys.has(key)) bad('words', pageName, `the page uses the word "${key}", and page.tsv has no such key`)
   for (const n of NAMES) if (!blockRe(n).test(html)) bad('blocks', pageName, `no block <script type="text/tab-separated-values" id="tsv-${n}">`)

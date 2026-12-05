@@ -39,7 +39,7 @@ State the subject, the two readers (one needs the gist, one must judge the detai
 |---|---|---|
 | Stepping axis | One request or one piece of work through the system. A "how does it work, step by step" request is this axis: a workflow is a stepped drawing | The question is "how did it grow" (time) or "today against proposed" (build order) |
 | Scope | The system in full; neighbours it uses but does not own as one hatched area | The system has more than about 40 parts: one sheet per subsystem |
-| Two readers | One page: `what` for the gist, `detail` for the judge, both in the card | The two need different sheets: add a reader switch (`references/drawing-set.md`), never two pages |
+| Two readers | One page: `what` for the gist, `detail` for the judge, both in the card | The two need different sheets: add a reader switch (`${CLAUDE_SKILL_DIR}/references/drawing-set.md`), never two pages |
 | Language | The language of the readers, set as `lang` in `page.tsv`; names from the system's code stay as they are | The owner names another one. Ask when the readers and the system's documents differ in language |
 | Parts that do not exist | Drawn, marked, with a switch that hides them | Never hidden by default: absence is information |
 | What must stay out | **Ask.** There is no default | The owner answers; the answer goes into `boundary.txt` |
@@ -62,7 +62,7 @@ Copy `${CLAUDE_SKILL_DIR}/templates/` to the place of the new page: the starter 
 - **A document proves what the document says.** The system's own documents are a source. For how the system behaves, read the code or the configuration too; a behaviour you read only in a document is stated as such in `assumed`.
 - **When two sources disagree, cite both** and state the disagreement in the `assumed` column of the part it concerns. Do not pick one in silence.
 - **A table takes extra columns** for a second dimension of the subject (an owner, an origin), anywhere before its last column. The build holds them to the boundary; the page shows them only after you adapt its script.
-- **Every part is in a step**, or one step names `*`. The parts list shows the parts of the current step, so a part in no step is on no screen; the `reach` check refuses it.
+- **Every part is in a step**, or one step names `*`. The parts list and the counters show the parts of the current step, so a part in no step stays dimmed in the drawing and is in no list; the `reach` check refuses it.
 - **The tables are tab-separated.** An edit can turn a tab into spaces or drop a trailing one; the `fields` check catches it.
 - **`what` is one plain sentence** for the reader who needs the gist. `detail` is for the reader who must judge.
 - **What you could not read is an assumption.** It goes into the `assumed` column of the part, in words, and the page lists every assumption in its closing part. The build rejects a source cell that says "inferred", "probably" or "?".
