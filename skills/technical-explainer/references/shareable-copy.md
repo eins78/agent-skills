@@ -14,12 +14,12 @@ Prefer the first. Ask before the first line: "May this page be shared outside â€
 
 ## boundary.txt
 
-One term per line. A plain term matches anywhere, in any letter case. `/pattern/` is a regular expression. `!none` is the owner's statement that nothing must stay out; the build refuses an empty list without it.
+One term per line. A plain term matches anywhere, in any letter case, and also where the name is written without its spaces or with other separators, as in a path or an address (`Larkspur Freight` finds `larkspur-freight` and `larkspur_freight`). `/pattern/` is a regular expression. `!none` is the owner's statement that nothing must stay out; the build refuses an empty list without it.
 
 The build searches:
 
 - every cell of every table, the `source` column too. A path such as `hosts/<machine name>.md` names a machine;
-- the page itself, outside the data blocks: headings and paragraphs that someone typed into the HTML.
+- the page itself, outside the data blocks: headings and paragraphs that someone typed into the HTML, also when a term runs over a line break.
 
 When the owner names a category ("no e-mail addresses"), write a pattern for it, and try the pattern on one string it must catch and one it must let pass before you trust it.
 
@@ -33,7 +33,7 @@ When the boundary takes a name away, the page still has to explain the system. R
 2. **List the terms** with the owner and write `boundary.txt` in the copy.
 3. **Run the build.** It fails on every hit. Change the rows: a role for a name, a count for a list.
 4. **Look for what a list cannot find**: a screenshot, a figure built from private data, an example that only makes sense with the private data. Replace private data by a harmless subset, and rework the sections that depended on it.
-5. **Check the sources.** A source cell is reader text. A private path becomes "internal design note, revision 3", or the row cites a public source.
+5. **Check the sources.** A source cell is reader text. A private path becomes "internal design note, revision 3", or the row cites a public source. `--verify-sources` counts a source in words as not checked; the original page keeps the proof.
 6. **Search the finished file once more** for every removed term, by hand or with [grep](https://www.gnu.org/software/grep/), and report the list of terms you searched for and the count of hits (zero).
 7. **Hand the copy to the owner.** Publishing and sharing are the owner's steps.
 

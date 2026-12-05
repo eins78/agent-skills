@@ -7,12 +7,11 @@ Two passes, both by an agent that did not write the page. The author cannot do t
 - [The fact-check](#the-fact-check)
 - [The fresh-reader pass](#the-fresh-reader-pass)
 - [After a revision: check only the diff](#after-a-revision-check-only-the-diff)
-- [The text-dump trap](#the-text-dump-trap)
 - [The look at the page](#the-look-at-the-page)
 
 ## The fact-check
 
-Every explainer gets one. Give the checker the tables and the system, not your summary of either.
+Every explainer gets one. Give the checker the tables and the system, not your summary of either. The tables are the text version of the page: they carry everything it shows, so the checker needs no browser.
 
 The brief, to adapt:
 
@@ -65,12 +64,6 @@ A subagent that works inside a repository with agent instruction files is not a 
 ## After a revision: check only the diff
 
 A second full fact-check costs as much as the first and finds little. After a revision, give the checker the changed rows ([git](https://git-scm.com/) `diff` on `data/`) and the changed sentences, with the same brief. Corrections are where new errors enter: on one page, six sentences that were rewritten after a review held two new wrong claims.
-
-## The text-dump trap
-
-A reviewer that cannot open the page gets a text version. If the script that makes the text version drops the figure numbers, the cross-references or the formulas, the reviewer spends its findings on "reference missing" and "formula empty", and the real errors stay. The text version must carry the same numbering, the same references and the same formulas as the page. Read the first screen of the dump yourself before you send it.
-
-For a drawing set, the tables are the text version. They carry everything the page shows.
 
 ## The look at the page
 

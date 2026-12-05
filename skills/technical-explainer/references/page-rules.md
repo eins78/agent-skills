@@ -24,7 +24,7 @@ The rules every explainer page follows. The starter page already follows each on
 ## Layout and phone width
 
 - The body never scrolls sideways. A thing that is wider than the screen (a drawing, a table) sits in its own box with `overflow-x: auto`. Reason: a page that slides sideways on a phone was the most frequent defect of all.
-- A 16 px gutter at the sides on a phone. Every grid and flex child that holds text gets `min-width: 0`, or a long word pushes the page wide.
+- A 16 px gutter at the sides on a phone, or the safe-area inset where that is larger (`max(16px, env(safe-area-inset-left))`). Every grid and flex child that holds text gets `min-width: 0`, or a long word pushes the page wide.
 - Long strings (paths, ids) get `overflow-wrap: anywhere`.
 - The master drawing re-flows by width: the script lays the areas out in three, two or one column. A drawing that only shrinks becomes unreadable at 390 px.
 - The step buttons, the switches and the card's close button are at least 44 px high; a button inside a table row at least 36 px. Reason: a finger.
@@ -70,6 +70,7 @@ Three faces, each with one job:
 ## Links and sources
 
 - The first mention of each tool, product and standard is a link to its home.
+- A name from the system's code is set in the monospace face (backticks in the tables). It is never translated.
 - A source is shown as plain text in the monospace face: a path with a line, a commit id, a document with its revision. Make it a link only if every intended reader can open it.
 - A source cell is reader text. It is held to the boundary list like every other cell.
 

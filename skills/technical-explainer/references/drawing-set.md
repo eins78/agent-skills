@@ -40,6 +40,8 @@ An area is a box on the sheet: a subsystem, a team, a machine, a stage of a pipe
 
 Each part gets a reference designator, as on a circuit board: a letter for its kind and a number that counts the parts of that kind in table order (`U1`, `U2`, `M1`). The text, the parts list and the card can then point at the same part without repeating its name.
 
+The number comes from the place in the table. A new part goes below the last part of its kind, or every later designator of that kind moves and a reader's note "see U3" points at another part.
+
 The letters belong to the subject. Define them in `kinds.tsv`, with a label that explains the kind in plain words; the legend is built from it. Keep the rule, not an alphabet: the letter is the kind, the number is the instance, the legend explains every letter in use.
 
 ## Status marks
@@ -56,7 +58,7 @@ Every mark is a shape and a word; the colour only repeats them. The hide switch 
 
 Use `outlook` for a part that someone has named and nobody has designed. Use `planned` only when a design says what the part will do.
 
-If the subject needs a second dimension (which project a part comes from, which team owns it), give it its own legend and its own carrier, for example the small square in the area heading. Do not load it onto the status marks.
+If the subject needs a second dimension (which project a part comes from, which team owns it), add a column for it to `parts.tsv` before `source`, and give it its own legend and its own carrier: a short word on the block beside the status tag, with a colour that only repeats the word, and a column in the parts list. Do not load it onto the status marks. The build accepts the column and holds it to the boundary; drawing it is a change to the page's script.
 
 ## Wires and flags
 
@@ -66,7 +68,9 @@ The page does not draw one line per link; that turns into a knot at twenty links
 - **A flag** at the foot of a box for a link to an area that is not a neighbour. The flag carries the other area's short name and its zone reference.
 - **The single links** in the part card, as buttons that jump to the other part.
 
-A wire is dashed when none of its links exists today, and a label in brackets belongs to a link that does not exist today. A link exists today when both of its ends do.
+A wire is dashed when none of its links exists today, and a label in brackets belongs to a link that does not exist today. A link exists today when both of its ends do. For a planned link between two parts that exist, add a `status` column to `links.tsv` before `source` and write `planned` in that row; an empty cell follows the ends.
+
+The card shows the source of every link under its label, so a reader can check a connection the same way as a part.
 
 Keep link labels short: two or three words that say what travels ("paid notice", "open orders").
 
@@ -81,6 +85,8 @@ A step is a state of the drawing: `steps.tsv` names the parts that are in focus,
 | What is proposed? | Today against proposed, or the build order | What exists after this delivery |
 | How did it grow? | Time | The parts fitted at this date |
 
+The starter has one sequence of steps. When the subject has several flows (a request, an import, a start-up), choose: one step per flow on the "what talks to what" axis, or a control that picks the flow and a `flow` column in `steps.tsv` that the script filters by. In a traced flow, a part that was in an earlier step can stay lit while the current one is marked; that helps on a long path.
+
 Five to nine steps are enough. For a time axis, add `since` and `until` columns to `parts.tsv`, derive the state of each part per step in the page's script, and extend `build.mjs` so that it checks the dates; do not keep the dates in prose.
 
 ## Adapting the starter page
@@ -89,6 +95,9 @@ Five to nine steps are enough. For a time axis, add `since` and `until` columns 
 - **A small static figure** (a formula, a before-and-after): write it by hand as inline SVG, with `<title>`, a caption and text labels. Use the tokens (`var(--ink)`), never a colour value.
 - **A figure to scale** (limit bars, durations): one scale for the whole figure, labelled ticks, the unit in the caption.
 - **More than about 40 parts**: one sheet per subsystem, and an overview sheet whose blocks are the subsystems.
+- **Two readers who need different depth**: the card already has two levels (`what`, `detail`). If whole paragraphs or sheets are for one reader only, add one switch that names the two readers, mark the optional boxes with a word ("Detail", "Note"), keep both readers' text in the page, and remember the choice like the hide switch. The gist reader's view is the default, and nothing a reader needs to judge a fact is behind the switch.
+- **Another language**: set `lang` in `page.tsv` and translate its values; the script sets the page's language from it, and long words then break by that language's rules. The date stays `YYYY-MM-DD`. Three strings stay in the HTML: the text shown when scripts are off, the letter of the hide key, and the `lang` attribute a reader sees before the script runs. Check the longest part name at 390 px: a compound word is cut with an ellipsis in its block.
+- **More than five owned areas**: the starter has five concept colours and then uses them again. Add tokens `--c6` and up on both surfaces, measured for contrast, or group the areas.
 - **Motion**: the starter moves only between steps. Anything that moves by itself needs a pause button and must stop under `prefers-reduced-motion`.
 
 Keep these when you adapt: the title block with the status of the whole, a lead paragraph on every sheet, the caption and the legend, the parts list, the notes sheet, and the data blocks written by the build.

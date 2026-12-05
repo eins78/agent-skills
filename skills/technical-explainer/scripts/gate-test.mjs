@@ -61,6 +61,15 @@ function edit(dir, file, change) {
  */
 const addRow = (dir, table, cells) => edit(dir, `data/${table}.tsv`, (s) => `${s.replace(/\n+$/, '')}\n${cells.join('\t')}\n`)
 
+/** The line count of build.mjs, which sourceRepo() puts behind every cited path. */
+const BUILD_LINES = readFileSync(BUILD, 'utf8').trimEnd().split('\n').length
+
+/**
+ * Adds a column to a table text, before the column at `at`.
+ * @param {string} text @param {number} at @param {string} head @param {string} value
+ */
+const withColumn = (text, at, head, value) => `${text.trimEnd().split('\n').map((line, i) => { const c = line.split('\t'); c.splice(at, 0, i ? value : head); return c.join('\t') }).join('\n')}\n`
+
 /** A part row that is valid as it stands; cases override single cells. */
 const part = (/** @type {Partial<Record<string, string>>} */ over = {}) => {
   const p = { id: 'extra', name: 'Extra part', kind: 'service', area: 'orders', what: 'Does one more thing.', detail: '', status: 'built', assumed: '', source: 'shop/extra.py:1', ...over }
@@ -104,17 +113,21 @@ const CASES = [
   { check: 'files', name: 'boundary.txt is missing', break: (d) => rmSync(join(d, 'data/boundary.txt')) },
   { check: 'files', name: 'the page is missing', break: (d) => rmSync(join(d, PAGE)) },
   { check: 'columns', name: 'a column is renamed', break: (d) => edit(d, 'data/parts.tsv', (s) => s.replace('\twhat\t', '\tdoes\t')) },
+  { check: 'columns', name: 'an extra column after the last expected one', break: (d) => edit(d, 'data/parts.tsv', (s) => s.replace(/^(.*)$/m, '$1\tnote')) },
   { check: 'fields', name: 'a row has one field too few', break: (d) => addRow(d, 'links', ['basket', 'mailer', 'receipt']) },
   { check: 'markup', name: 'a cell closes the script block', break: (d) => addRow(d, 'parts', part({ what: 'Ends the block </script> early.' })) },
+  { check: 'markup', name: 'a cell opens an HTML comment', break: (d) => addRow(d, 'parts', part({ what: 'Writes <!-- and a <script tag into the page.' })) },
   { check: 'ids', name: 'a part id is used twice', break: (d) => addRow(d, 'parts', part({ id: 'basket' })) },
   { check: 'ids', name: 'a part id has a space', break: (d) => addRow(d, 'parts', part({ id: 'Extra Part' })) },
   { check: 'values', name: 'a status that is not allowed', break: (d) => addRow(d, 'parts', part({ status: 'done' })) },
   { check: 'values', name: 'a kind that is not in kinds.tsv', break: (d) => addRow(d, 'parts', part({ kind: 'robot' })) },
   { check: 'values', name: 'an area that is not in areas.tsv', break: (d) => addRow(d, 'parts', part({ area: 'attic' })) },
+  { check: 'values', name: 'a link status that is not allowed', break: (d) => edit(d, 'data/links.tsv', (s) => withColumn(s, 3, 'status', 'done')) },
   { check: 'refs', name: 'a link to a part that does not exist', break: (d) => addRow(d, 'links', ['basket', 'ghost', 'haunts', 'shop/basket/checkout.py:1']) },
   { check: 'refs', name: 'a step names a part that does not exist', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('catalogue basket stock-ledger', 'catalogue basket ghost')) },
   { check: 'refs', name: 'the same link twice', break: (d) => addRow(d, 'links', ['catalogue', 'basket', 'add to basket', 'shop/catalogue/build.py:64']) },
   { check: 'steps', name: 'a step number is skipped', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace(/^3\t/m, '4\t')) },
+  { check: 'reach', name: 'a part that is in no step', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('\t*\t', '\tcatalogue\t')) },
   { check: 'source', name: 'a part with no source', break: (d) => addRow(d, 'parts', [...part().slice(0, 8), '']) },
   { check: 'source', name: 'a link with no source', break: (d) => addRow(d, 'links', ['basket', 'mailer', 'receipt', '']) },
   { check: 'assumed', name: 'a source that admits a guess', break: (d) => addRow(d, 'parts', part({ source: 'inferred from the folder name' })) },
@@ -126,6 +139,8 @@ const CASES = [
   { check: 'boundary-empty', name: 'boundary.txt names nothing', break: (d) => writeFileSync(join(d, 'data/boundary.txt'), '# nothing yet\n') },
   { check: 'boundary', name: 'a kept-out name in a visible cell', break: (d) => addRow(d, 'parts', part({ what: 'Books the van of Larkspur Freight.' })) },
   { check: 'boundary', name: 'a kept-out name in a source cell', break: (d) => addRow(d, 'parts', part({ source: 'vendors/larkspur freight/contract.md:2' })) },
+  { check: 'boundary', name: 'a kept-out name written as a path', break: (d) => addRow(d, 'parts', part({ source: 'vendors/larkspur_freight/contract.md:2' })) },
+  { check: 'boundary', name: 'a kept-out name broken over two lines of the page', break: (d) => edit(d, PAGE, (s) => s.replace('<div class="wrap">', '<div class="wrap"><!-- paid through Tollgate\n  Pay -->')) },
   { check: 'boundary', name: 'a kept-out pattern in the words table', break: (d) => edit(d, 'data/page.tsv', (s) => s.replace(/^notes_left\t.*$/m, 'notes_left\tThe shop server at 10.0.12.7.')) },
   { check: 'boundary', name: 'a kept-out name typed into the page', break: (d) => edit(d, PAGE, (s) => s.replace('<div class="wrap">', '<div class="wrap"><!-- paid through Tollgate Pay -->')) },
   { check: 'blocks', name: 'the page has lost a data block', break: (d) => edit(d, PAGE, (s) => s.replace('id="tsv-links"', 'id="tsv-wires"')) },
@@ -137,6 +152,14 @@ const CASES = [
   {
     check: 'sources', name: 'a cited line past the end of the file',
     break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'shop/basket/pay.py:99999' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
+  },
+  {
+    check: 'sources', name: 'a cited line one past the end of the file',
+    break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: `shop/basket/pay.py:${BUILD_LINES + 1}` })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
+  },
+  {
+    check: 'sources', name: 'a file that is missing at a revision git knows',
+    break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'shop/added-later.py:1@HEAD' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
   },
   {
     check: 'sources', name: 'a missing file under a folder with an @ in its name',
@@ -209,6 +232,41 @@ for (const h of HONEST) {
   const others = r.out.split('\n').filter((l) => /^\[/.test(l) && !l.startsWith('[stale]'))
   report(others.length === 0, `honest source passes: ${h.name}${others.length ? `\n${others.join('\n')}` : ''}`)
   rmSync(dir, { recursive: true, force: true })
+}
+
+// 4b. Honest tables that the checks must let through.
+{
+  // A source in words, and a revision label that git does not know, pass --verify-sources as "not checked".
+  const dir = freshCopy()
+  const repo = sourceRepo(dir)
+  if (!repo) report(false, 'git is not available, so the honest --verify-sources cases cannot be proven')
+  else {
+    addRow(dir, 'parts', part({ source: 'internal design note, revision 3; shop/basket/pay.py:1@r7' }))
+    const r = build([dir, '--check', '--verify-sources', repo])
+    const others = r.out.split('\n').filter((l) => /^\[/.test(l) && !l.startsWith('[stale]'))
+    report(others.length === 0, `a source in words and an unknown revision label pass --verify-sources${others.length ? `\n${others.join('\n')}` : ''}`)
+    // The last line of a file is a line of that file.
+    const d2 = freshCopy()
+    addRow(d2, 'parts', part({ source: `shop/basket/pay.py:${BUILD_LINES}` }))
+    const r2 = build([d2, '--check', '--verify-sources', repo])
+    report(!r2.out.includes('[sources]'), `the last line of a file passes --verify-sources${r2.out.includes('[sources]') ? `\n${r2.out}` : ''}`)
+    rmSync(d2, { recursive: true, force: true })
+  }
+  rmSync(dir, { recursive: true, force: true })
+}
+{
+  // Extra columns of the subject, and a link with its own status, build.
+  const dir = freshCopy()
+  edit(dir, 'data/parts.tsv', (s) => withColumn(s, 8, 'owner', 'shop team'))
+  edit(dir, 'data/links.tsv', (s) => withColumn(s, 3, 'status', 'planned'))
+  const r = build([dir])
+  report(r.code === 0, `an extra column and a link status build${r.code === 0 ? '' : `\n${r.out}`}`)
+  rmSync(dir, { recursive: true, force: true })
+}
+{
+  // A mistyped option stops the run; it must not pass as a build without the check it asked for.
+  const r = build([TEMPLATES, '--check', '--verify-source', TEMPLATES])
+  report(r.code === 2 && r.out.includes('unknown option'), `a mistyped option is refused${r.code === 2 ? '' : `: exit ${r.code}\n${r.out}`}`)
 }
 
 // 5. The same two properties on generated input, from a fixed seed so a failure can be repeated.

@@ -42,7 +42,7 @@ skills/technical-explainer/
 - [git](https://git-scm.com/), only for `build.mjs --verify-sources` when a source is a commit id, and for the `sources` cases of `gate-test.mjs`.
 - The starter page needs a browser and nothing else. It loads no font, script or image from another host.
 
-`build.mjs` has 17 checks, each with an id (`node scripts/build.mjs --list-checks`). A failing build prints one line per problem as `[check] file:line: what` and does not touch the page.
+`build.mjs` has 18 checks, each with an id (`node scripts/build.mjs --list-checks`). A failing build prints one line per problem as `[check] file:line: what` and does not touch the page.
 
 ## Testing
 
@@ -52,9 +52,9 @@ Run after any change to the scripts, the tables or the starter page:
 node skills/technical-explainer/scripts/gate-test.mjs
 ```
 
-It checks that the shipped starter passes and is up to date against its tables, that a copy with real files behind its sources passes `--verify-sources`, and that each of 34 broken copies fails with the right check id and leaves the page unchanged. It fails when `build.mjs` has a check with no breaking case.
+It checks that the shipped starter passes and is up to date against its tables, that a copy with real files behind its sources passes `--verify-sources`, and that each of 42 broken copies fails with the right check id and leaves the page unchanged. It fails when `build.mjs` has a check with no breaking case.
 
-It also proves the other direction, because a gate that stops correct work gets switched off: five honest sources that look suspicious pass (a path with the word "inference", a file named `todo.md`, a link with a query string, a folder named `@scope`), and so do 80 source cells generated from a fixed seed, while 10 generated guesses are rejected. The generated cases are a plain seeded loop, not a property-testing library, because the scripts take no dependency.
+It also proves the other direction, because a gate that stops correct work gets switched off: five honest sources that look suspicious pass (a path with the word "inference", a file named `todo.md`, a link with a query string, a folder named `@scope`), and so do a source in words under `--verify-sources`, the last line of a file, a table with an extra column, and 80 source cells generated from a fixed seed, while 10 generated guesses are rejected. A mistyped option stops the run. The generated cases are a plain seeded loop, not a property-testing library, because the scripts take no dependency.
 
 What else was done for version `1.0.0-beta.1`:
 
@@ -63,7 +63,7 @@ What else was done for version `1.0.0-beta.1`:
 - **Contrast** of every token against the sheet on both surfaces, computed with the [WCAG](https://www.w3.org/TR/WCAG22/) contrast formula: text tokens 4.6 to 1 or more, marks 3.1 to 1 or more.
 - **A baseline without the skill and a run with it**, on the same task (an explainer for a public repository). See "What the test runs showed" below.
 
-Not tested: publishing as an Artifact, a page in a language other than English, a system with more than 14 parts in the starter's layout, browsers other than Chromium.
+Not tested: publishing as an Artifact, a full page in a language other than English (only the `lang` key and the hyphenation were checked), more than five owned areas, browsers other than Chromium.
 
 ## What the test runs showed
 
@@ -89,7 +89,7 @@ What the run changed in the skill:
 - The starter's own step text typed a count ("four areas"), against the skill's rule.
 - `SKILL.md` was silent on documents as sources, on sources that contradict each other, and on a boundary given as a category. It also now states a word budget, which the baseline page exceeded.
 
-Open after the run: with 68 links, the overview step cuts most wire labels with an ellipsis (the full labels are in the cards); `assumed` exists only on parts, so a doubt about a link has to be written on one of its ends; a second sheet still needs a change to `build.mjs`.
+Open after the run: with 69 links, the overview step cuts most wire labels with an ellipsis (the full labels are in the cards); `assumed` exists only on parts, so a doubt about a link has to be written on one of its ends; a second master drawing still needs a change to `build.mjs`.
 
 ## Provenance
 
@@ -105,7 +105,11 @@ The rules in `SKILL.md` are the corrections those pages needed. The rule that a 
 ## Known gaps
 
 - **Only the build is a gate.** `build.mjs` cannot be passed without doing the work. The other items under "Gates before the link goes out" (the look at 390 px, the keyboard pass, the fact-check by another agent) are rules: nothing stops an agent that skips them. A render gate script is planned; it needs a browser library, which would be the skill's first dependency.
-- **`--verify-sources` proves that a source exists, not that it says what the row claims.** That is the fact-check's job.
+- **`--verify-sources` proves that a source exists, not that it says what the row claims.** That is the fact-check's job. It reads the working tree, not the commit the page was made from, and it cannot check a link, a source in words or a revision label that git does not know; it prints how many of each it skipped.
+- **One sequence of steps.** Two of the pages behind this skill went further: one traced three flows, one stepped through time with a second drawing. The starter has one flow; `references/drawing-set.md` says how to add the rest by hand.
+- **No reader switch.** One earlier page had a switch between two readers. The starter has the two levels of the card and a description of the switch.
+- **An extra column is checked, not drawn.** A second dimension on the parts (an origin, an owner) passes the build and reaches the page's data; showing it is a change to the page's script.
+- **The boundary finds a name, not a meaning.** It matches a term in any case and with any separators. It does not find a nickname, a translation or a description that gives the name away.
 - **The exact typefaces are not embedded.** The starter names them and falls back to system faces, so that it loads nothing. Embedding them is described in `references/page-rules.md` and left to the user.
 - **The concept colours were measured for contrast, not tested for colour-blind separation.** The page never relies on colour alone.
 - **A time axis is described, not built.** The starter steps through a flow. `references/drawing-set.md` says how to add `since` and `until`.
@@ -115,5 +119,7 @@ The rules in `SKILL.md` are the corrections those pages needed. The rule that a 
 ## Planned improvements
 
 - A render gate script: phone width, console, network, light and dark, as an optional script with a stated dependency.
+- The fact-check as a gate: a file with one verdict per row, tied to the row's text, that the build checks, so a row that changed after the review needs a new verdict.
+- A `flow` column in `steps.tsv` and a time axis (`since`, `until`) in the starter.
 - A notes-file template.
 - Feedback from explainers built at work with earlier versions of the pattern.

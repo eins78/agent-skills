@@ -39,6 +39,8 @@ State the subject, the two readers (one needs the gist, one must judge the detai
 |---|---|---|
 | Stepping axis | One request or one piece of work through the system. A "how does it work, step by step" request is this axis: a workflow is a stepped drawing | The question is "how did it grow" (time) or "today against proposed" (build order) |
 | Scope | The system in full; neighbours it uses but does not own as one hatched area | The system has more than about 40 parts: one sheet per subsystem |
+| Two readers | One page: `what` for the gist, `detail` for the judge, both in the card | The two need different sheets: add a reader switch (`references/drawing-set.md`), never two pages |
+| Language | The language of the readers, set as `lang` in `page.tsv`; names from the system's code stay as they are | The owner names another one. Ask when the readers and the system's documents differ in language |
 | Parts that do not exist | Drawn, marked, with a switch that hides them | Never hidden by default: absence is information |
 | What must stay out | **Ask.** There is no default | The owner answers; the answer goes into `boundary.txt` |
 | Where the page lives | An HTML file beside its tables, in the repository of the system | The owner wants a link: see "Publish as a Claude Artifact" |
@@ -50,19 +52,21 @@ Copy `${CLAUDE_SKILL_DIR}/templates/` to the place of the new page: the starter 
 | Table | One row per | Columns |
 |---|---|---|
 | `parts.tsv` | part | `id`, `name`, `kind`, `area`, `what`, `detail`, `status`, `assumed`, `source` |
-| `links.tsv` | connection between two parts | `from`, `to`, `label`, `source` |
+| `links.tsv` | connection between two parts | `from`, `to`, `label`, `source`; optional `status` before `source`, for a planned link between two parts that exist |
 | `steps.tsv` | state of the drawing | `n`, `title`, `text`, `parts` (ids, or `*` for all), `source` |
 | `areas.tsv` | box on the sheet | `id`, `name`, `short`, `owned` (`yes` or `no`) |
 | `kinds.tsv` | kind of part | `kind`, `letter` (the designator letter), `label` |
-| `page.tsv` | word of the page itself | `key`, `value`: title, lead paragraphs, the status of the whole, every label |
+| `page.tsv` | word of the page itself | `key`, `value`: title, `lang`, lead paragraphs, the status of the whole, every label |
 
 - **Read, never infer.** A fact goes into a table only after you read it in the system: code, configuration, a log, a commit. The `source` cell is the path with a line (`src/queue.ts:41`), a commit id, or a link. Several sources are separated by `;`.
 - **A document proves what the document says.** The system's own documents are a source. For how the system behaves, read the code or the configuration too; a behaviour you read only in a document is stated as such in `assumed`.
 - **When two sources disagree, cite both** and state the disagreement in the `assumed` column of the part it concerns. Do not pick one in silence.
+- **A table takes extra columns** for a second dimension of the subject (an owner, an origin), anywhere before its last column. The build holds them to the boundary; the page shows them only after you adapt its script.
+- **Every part is in a step**, or one step names `*`. The parts list shows the parts of the current step, so a part in no step is on no screen; the `reach` check refuses it.
 - **The tables are tab-separated.** An edit can turn a tab into spaces or drop a trailing one; the `fields` check catches it.
 - **`what` is one plain sentence** for the reader who needs the gist. `detail` is for the reader who must judge.
 - **What you could not read is an assumption.** It goes into the `assumed` column of the part, in words, and the page lists every assumption in its closing part. The build rejects a source cell that says "inferred", "probably" or "?".
-- **Counts are computed.** The page counts its parts from the tables. Never type a count, a date or a price that you did not read; a number nobody measured is an estimate, and the text says on what it rests.
+- **Counts are computed.** The page counts its parts and its sheets. Never type a count, a date or a price that you did not read, also not in the kicker or a lead; a number nobody measured is an estimate, and the text says on what it rests.
 
 **When the system is proposed**, the method is the same and four things change:
 
@@ -83,10 +87,11 @@ node ${CLAUDE_SKILL_DIR}/scripts/build.mjs <dir> --check                   # che
 node ${CLAUDE_SKILL_DIR}/scripts/build.mjs <dir> --verify-sources <repo>   # also prove every cited path, line and commit exists
 ```
 
-The build needs [Node.js](https://nodejs.org/) 22 or newer and nothing else. It checks the tables (17 checks; `--list-checks` names them), searches every cell and the page for the terms in `boundary.txt`, and only then writes the page's data blocks. A failing build changes nothing.
+The build needs [Node.js](https://nodejs.org/) 22 or newer and nothing else. It checks the tables (18 checks; `--list-checks` names them), searches every cell and the page for the terms in `boundary.txt`, and only then writes the page's data blocks. A failing build changes nothing.
 
 - **Never edit the data blocks in the page by hand.** Change the table, run the build.
-- **Run `--verify-sources` whenever the sources are paths in a repository you have.** Without it the build proves only that a source is stated, not that it exists.
+- **Run `--verify-sources` whenever the sources are paths in a repository you have.** Without it the build proves only that a source is stated, not that it exists. Read its last line: it counts what it could not check (links, sources in words, revision labels that git does not know).
+- **Paths and lines are checked in the working tree.** Check the repository out at the commit that `NOTES.md` names before you verify, or the lines have moved.
 - **Adapt the starter page to the task**: its sheets, its step axis, its legend, its words. The schematic look (paper and blueprint surfaces, the three typefaces, designators, the status marks) is part of this skill; every explainer starts from it. Details: `${CLAUDE_SKILL_DIR}/references/drawing-set.md`. The page rules it already follows: `${CLAUDE_SKILL_DIR}/references/page-rules.md`.
 - **Write `NOTES.md` beside the page**: purpose and readers; the sheet list; what was left out; each source repository with the commit it was read at; how to rebuild; every number and date that will go stale, and where it comes from.
 
@@ -109,10 +114,11 @@ The build needs [Node.js](https://nodejs.org/) 22 or newer and nothing else. It 
 - One selection drives everything: drawing, caption, counters and parts list move together. Something is selected when the page opens.
 - Nothing works only on hover. What is selected looks selected. Everything that moves has a pause button.
 - The current step is also described in text, so the page reads without the drawing.
+- `steps.tsv` holds one sequence. Several flows fit it as one step per flow, or as one flow after the other with a step that names the change; a page that must trace several flows step by step needs a second sequence in its script.
 
 **Wording**
 - Plain words, short sentences, no term you coined. One word for one thing, on the whole page.
-- The first mention of each tool, product or standard is a link, written as `[text](https://…)` in `page.tsv`, in a part's `what`, `detail` or `assumed`, or in a step's `text`. Link only to an address you read or opened. A source is shown as plain text, not as a link, unless the reader can open it.
+- The first mention of each tool, product or standard is a link, written as `[text](https://…)` in `page.tsv`, in a part's `what`, `detail` or `assumed`, or in a step's `text`. Link only to an address you read or opened. A name from the system's code (a function, a setting, a table) is written between backticks in the same cells. A source is shown as plain text, not as a link, unless the reader can open it.
 
 **Honesty**
 - A simplification is named as one. A fact you could not check is named as an assumption, or left out.
@@ -144,7 +150,9 @@ The page is one HTML file. It opens from a disk, from a repository or from any w
 Only when the owner asks for a link and the agent has a tool that publishes a [Claude Artifact](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them). Nothing else in this skill needs it. The host changes three things; for the rest, follow the host's own page contract:
 
 - The host supplies the document skeleton. Publish the page's content without its own `<!doctype>`, `<html>`, `<head>` and `<body>` tags, if the host's contract says so.
-- Fonts and scripts load only from the hosts the contract allows. The starter page loads nothing, so it passes as it is.
+- Fonts and scripts load only from the hosts the contract allows. The starter page loads nothing, so it passes as it is. If that host serves the three typefaces, link them there; the reader then sees the exact faces.
+- A link inside the page (`#part`) must be a bare word, and the host may block printing and downloads. Do not build on either.
+- Give the publish a one-word icon and a one-sentence description; the reader sees both before the page.
 - An update goes to the same link. Publishing from a new session without the old link makes a second page.
 
 Publish private. The file in the repository stays the source; the link is a copy of it.

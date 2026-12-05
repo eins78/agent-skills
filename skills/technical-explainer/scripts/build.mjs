@@ -26,13 +26,14 @@ import { isAbsolute, join, relative, resolve } from 'node:path'
  */
 const CHECKS = /** @type {const} */ ({
   files: 'a table, boundary.txt or the page is missing',
-  columns: 'a table does not have exactly the expected columns',
+  columns: 'a table lacks an expected column, has them out of order, or does not end in the expected last column',
   fields: 'a row has more or fewer fields than the header',
-  markup: 'a cell holds text that would break the page (a closing script tag, a control character)',
+  markup: 'a cell holds text that would break the page (a closing script tag, an opening HTML comment, a control character)',
   ids: 'an id is malformed or used twice',
   values: 'a kind, area, status or owned value is not one of the allowed values',
   refs: 'a link or a step names a part that does not exist, or a link is doubled',
   steps: 'the steps are not numbered 1, 2, 3 … or a step has no parts',
+  reach: 'a part is in no step, so the parts list never shows it',
   source: 'a part, link or step has no source',
   assumed: 'a source cell admits a guess; an assumption belongs in the assumed column',
   page: 'a required key of the page table is missing or empty, or the date is not a date',
@@ -46,6 +47,9 @@ const CHECKS = /** @type {const} */ ({
 
 /**
  * Column order of each table. `sourced` tables need a source on every row.
+ * A table may carry extra columns of its subject (an owner, an origin) anywhere before the last column;
+ * the checks hold them to the boundary list, and the page's script decides how to show them.
+ * `links.tsv` may carry a `status` column for a link that is planned between two parts that exist.
  * No table ends in a column that may be empty: an editor that strips trailing
  * white space would then remove the last tab and change the field count.
  */
@@ -59,7 +63,8 @@ const TABLES = /** @type {const} */ ({
 })
 const NAMES = /** @type {(keyof typeof TABLES)[]} */ (Object.keys(TABLES))
 const STATUSES = ['built', 'in-progress', 'planned', 'outlook', 'removed']
-const PAGE_KEYS = ['title', 'lead', 'drawing', 'revision', 'date', 'status', 'source']
+const PAGE_KEYS = ['title', 'lead', 'lang', 'drawing', 'revision', 'date', 'status', 'source']
+const FLAGS = ['--check', '--verify-sources', '--page', '--list-checks']
 const ID = /^[a-z0-9][a-z0-9-]*$/
 /**
  * Words that say "nobody read this". A fact with such a source is an assumption.
@@ -94,7 +99,10 @@ const checkOnly = args.includes('--check')
 const repoArg = option('--verify-sources')
 const pageArg = option('--page')
 const dirArg = args.find((a, i) => !a.startsWith('--') && !['--verify-sources', '--page'].includes(args[i - 1] ?? ''))
-if (!dirArg || (args.includes('--verify-sources') && !repoArg) || (args.includes('--page') && !pageArg)) {
+// A mistyped flag must not pass in silence: --verify-source would skip the check it was meant to add.
+const unknown = args.filter((a) => a.startsWith('--') && !FLAGS.includes(a))
+if (unknown.length) console.error(`unknown option: ${unknown.join(', ')}`)
+if (unknown.length || !dirArg || (args.includes('--verify-sources') && !repoArg) || (args.includes('--page') && !pageArg)) {
   console.error('usage: node build.mjs <dir> [--check] [--verify-sources <repo>] [--page <file>] | --list-checks')
   process.exit(2)
 }
@@ -142,14 +150,19 @@ function readTable(name) {
   const raw = readFileSync(file, 'utf8').replace(/\r\n/g, '\n').replace(/\n+$/, '')
   const lines = raw.split('\n')
   const head = lines[0].split('\t')
-  const want = TABLES[name].cols
-  if (head.join('\t') !== want.join('\t')) bad('columns', `data/${name}.tsv:1`, `columns must be: ${want.join(', ')}`)
+  const want = /** @type {readonly string[]} */ (TABLES[name].cols)
+  const kept = head.filter((h) => want.includes(h))
+  const extra = head.filter((h) => !want.includes(h))
+  if (kept.join('\t') !== want.join('\t') || head.at(-1) !== want.at(-1) || new Set(head).size !== head.length || extra.some((h) => !/^[a-z][a-z0-9_-]*$/.test(h))) {
+    bad('columns', `data/${name}.tsv:1`, `columns must be: ${want.join(', ')}, in this order; an extra column goes before "${want.at(-1)}"`)
+  }
   /** @type {Record<string, string>[]} */
   const rows = []
   lines.slice(1).forEach((line, i) => {
     const cells = line.split('\t')
     if (cells.length !== head.length) bad('fields', `data/${name}.tsv:${i + 2}`, `${cells.length} fields, the header has ${head.length}`)
-    if (/<\/script/i.test(line) || /[\u0000-\u0008\u000b-\u001f]/.test(line)) bad('markup', `data/${name}.tsv:${i + 2}`, 'a closing script tag or a control character')
+    // An opening comment puts the browser's parser into a state where a later </script> does not end the block.
+    if (/<\/script|<!--/i.test(line) || /[\u0000-\u0008\u000b-\u001f]/.test(line)) bad('markup', `data/${name}.tsv:${i + 2}`, 'a closing script tag, an opening HTML comment or a control character')
     rows.push({ ...Object.fromEntries(head.map((h, c) => [h, (cells[c] ?? '').trim()])), _line: String(i + 2) })
   })
   return { head, rows, raw }
@@ -205,6 +218,7 @@ for (const l of t.links.rows) {
   if (seenLinks.has(key)) bad('refs', at('links', l), 'the same link twice')
   seenLinks.add(key)
   if (!l.label) bad('values', at('links', l), 'a link needs a label')
+  if (l.status && !STATUSES.includes(l.status)) bad('values', at('links', l), `status is "${l.status}"; allowed: empty (as its two ends), ${STATUSES.join(', ')}`)
 }
 t.steps.rows.forEach((s, i) => {
   if (s.n !== String(i + 1)) bad('steps', at('steps', s), `n is "${s.n}"; this row must be step ${i + 1}`)
@@ -214,6 +228,11 @@ t.steps.rows.forEach((s, i) => {
   if (s.parts !== '*') for (const id of ids) if (!partIds.has(id)) bad('refs', at('steps', s), `"${id}" is not a part`)
 })
 if (!t.steps.rows.length) bad('steps', 'data/steps.tsv', 'no steps; the page needs at least one state to show')
+// The parts list shows the parts of the current step. A part in no step is on no screen of the page.
+if (t.steps.rows.length && !t.steps.rows.some((s) => s.parts === '*')) {
+  const stepped = new Set(t.steps.rows.flatMap((s) => s.parts.split(' ').filter(Boolean)))
+  for (const p of t.parts.rows) if (!stepped.has(p.id)) bad('reach', at('parts', p), `"${p.id}" is in no step; name it in a step, or add a step with * for all parts`)
+}
 
 // ---- source, assumed ----
 
@@ -232,7 +251,8 @@ for (const name of NAMES) {
 
 const words = new Map(t.page.rows.map((r) => [r.key, r.value]))
 for (const key of PAGE_KEYS) if (!words.get(key)) bad('page', 'data/page.tsv', `"${key}" is missing or empty`)
-if (words.get('date') && !/^\d{4}-\d{2}-\d{2}$/.test(words.get('date') ?? '')) bad('page', 'data/page.tsv', 'date must be YYYY-MM-DD')
+if (words.get('date') && !/^\d{4}-\d{2}-\d{2}$/.test(words.get('date') ?? '')) bad('page', 'data/page.tsv', 'date must be YYYY-MM-DD, in every language')
+if (words.get('lang') && !/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(words.get('lang') ?? '')) bad('page', 'data/page.tsv', 'lang must be a language tag such as en or de-CH')
 
 let html = pagePath ? readFileSync(pagePath, 'utf8') : ''
 const pageName = pagePath ? relative(DIR, pagePath) : ''
@@ -253,6 +273,9 @@ if (pagePath) {
 
 // ---- boundary ----
 
+/** @param {string} s @returns {string} lower case, letters and digits only */
+const squash = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+
 /** @returns {Term[]} */
 function readBoundary() {
   /** @type {Term[]} */
@@ -271,8 +294,11 @@ function readBoundary() {
         bad('boundary-empty', `data/boundary.txt:${i + 1}`, `"${line}" is not a valid pattern`)
       }
     } else {
+      // A name also hides in a path or an address: "Larkspur Freight" as larkspur-freight or larkspur_freight.
+      // So a plain term is also searched with everything but letters and digits removed.
       const low = line.toLowerCase()
-      terms.push({ label: line, test: (text) => text.toLowerCase().includes(low) })
+      const tight = squash(line)
+      terms.push({ label: line, test: (text) => text.toLowerCase().includes(low) || (tight.length >= 4 && squash(text).includes(tight)) })
     }
   })
   if (!terms.length && !none) bad('boundary-empty', 'data/boundary.txt', 'no terms. Ask the owner what must stay out, list it here, or write the line !none')
@@ -292,21 +318,25 @@ for (const name of NAMES) {
 if (pagePath) {
   let own = html
   for (const n of NAMES) own = own.replace(blockRe(n), (_, a, b) => a + b)
+  const found = new Set()
   own.split('\n').forEach((line, i) => {
     const hit = terms.find((term) => term.test(line))
-    if (hit) bad('boundary', `${pageName}:${i + 1}`, `the page holds "${hit.label}", which boundary.txt keeps out`)
+    if (hit) { found.add(hit.label); bad('boundary', `${pageName}:${i + 1}`, `the page holds "${hit.label}", which boundary.txt keeps out`) }
   })
+  // A term of two words can sit on two lines of the HTML and still be one phrase on the screen.
+  const flat = own.replace(/\s+/g, ' ')
+  for (const term of terms) if (!found.has(term.label) && term.test(flat)) bad('boundary', pageName, `the page holds "${term.label}" across a line break, which boundary.txt keeps out`)
 }
 
 // ---- sources (optional): every cited path and commit exists ----
 
 /**
  * @param {string} repo
- * @returns {{ paths: number, commits: number, links: number }}
+ * @returns {{ paths: number, commits: number, links: number, words: number, labels: number }}
  */
 function verifySources(repo) {
   const root = resolve(repo)
-  const count = { paths: 0, commits: 0, links: 0 }
+  const count = { paths: 0, commits: 0, links: 0, words: 0, labels: 0 }
   if (!existsSync(root)) {
     bad('sources', repo, 'this folder does not exist')
     return count
@@ -332,15 +362,26 @@ function verifySources(repo) {
           if (!git(['cat-file', '-e', `${item}^{commit}`])) bad('sources', at(name, r), `commit ${item} is not in ${repo}`)
           continue
         }
+        // A source in words ("internal design note, revision 3") is allowed and cannot be proven here.
+        if (/\s/.test(item)) { count.words++; continue }
         const m = item.match(PATH)
         if (!m) { bad('sources', at(name, r), `"${item}" is not a path, a commit or a link`); continue }
-        const [, path, from, to] = m
+        const [, path, from, to, rev] = m
         const file = resolve(root, path)
         count.paths++
-        if (relative(root, file).startsWith('..') || !existsSync(file)) { bad('sources', at(name, r), `path ${path} is not in ${repo}`); continue }
+        if (relative(root, file).startsWith('..')) { bad('sources', at(name, r), `path ${path} is not in ${repo}`); continue }
+        // A revision label that git knows (a tag, a branch, a commit) is checked there. Any other label (r2) is counted as not checked.
+        if (rev && git(['rev-parse', '--verify', '-q', `${rev}^{commit}`])) {
+          if (!git(['cat-file', '-e', `${rev}:${path}`])) { bad('sources', at(name, r), `path ${path} is not in ${repo} at ${rev}`); continue }
+          if (!existsSync(file)) continue
+        } else if (rev) count.labels++
+        if (!existsSync(file)) { bad('sources', at(name, r), `path ${path} is not in ${repo}`); continue }
         const last = Number(to ?? from ?? 0)
         if (!last) continue
-        if (!lineCounts.has(file)) lineCounts.set(file, readFileSync(file, 'utf8').split('\n').length)
+        if (!lineCounts.has(file)) {
+          const text = readFileSync(file, 'utf8')
+          lineCounts.set(file, text.split('\n').length - (text.endsWith('\n') ? 1 : 0))
+        }
         if (last > (lineCounts.get(file) ?? 0)) bad('sources', at(name, r), `${path} has no line ${last}`)
       }
     }
@@ -368,7 +409,7 @@ stopIfBad()
 const n = Object.fromEntries(NAMES.map((name) => [name, t[name].rows.length]))
 const ran = Object.keys(CHECKS).filter((id) => (id !== 'stale' || checkOnly) && (id !== 'sources' || repoArg))
 console.log(`ok: ${n.parts} parts, ${n.links} links, ${n.steps} steps, ${n.areas} areas; ${terms.length} boundary terms; ${ran.length} of ${Object.keys(CHECKS).length} checks ran`)
-if (verified) console.log(`sources: ${verified.paths} paths and ${verified.commits} commits found in ${repoArg}; ${verified.links} links not checked`)
+if (verified) console.log(`sources: ${verified.paths} paths and ${verified.commits} commits found in ${repoArg}; not checked: ${verified.links} links, ${verified.words} sources in words, ${verified.labels} revision labels`)
 else console.log('sources: not verified against a repository (run with --verify-sources <repo>)')
 if (checkOnly) process.exit(0)
 if (pagePath && built !== html) {

@@ -45,9 +45,12 @@ body {
   background-size: 24px 24px;
 }
 /* The body never scrolls sideways: every wide thing sits in a box that scrolls on its own. */
-.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 16px; padding-block: 20px 72px; display: grid; gap: 20px; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); padding-block: 20px 72px; display: grid; gap: 20px; }
 .wrap > * { min-width: 0; }
 button { font: inherit; color: inherit; }
+/* Long words break by the rules of the page's language, which the script sets from page.tsv. */
+p, li { hyphens: auto; }
+code { font: 400 .92em var(--f-mono); overflow-wrap: anywhere; }
 [hidden] { display: none !important; }
 a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -324,7 +327,8 @@ noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); 
 <script type="text/tab-separated-values" id="tsv-page">
 key	value
 title	Mail-order shop
-kicker	System drawing · two sheets · an invented example
+kicker	System drawing · an invented example
+lang	en
 lead	A small shop that sells by post: a storefront, an order desk, a warehouse and two outside services. Sheet 1 shows the parts and follows one order through them. Sheet 2 says what the page is made from and what does not exist yet.
 drawing	SHOP-01
 revision	1
@@ -477,7 +481,9 @@ n	title	text	parts	source
   // The page's own words come from the page table, so a translation changes one file.
   // A link is written as [text](https://…) in page.tsv, in a part's what, detail and assumed, and in a step's text.
   // The text is escaped first, so the only markup that can come out of a table is this link.
-  const rich = (s) => esc(s).replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
+  // A name from the system's code is written between backticks. The text is escaped first, so no other markup comes out of a table.
+  const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
+  document.documentElement.lang = w('lang');
   document.querySelectorAll('[data-w]').forEach((el) => { el.innerHTML = rich(w(el.dataset.w)); });
   // Sheets are numbered by the page, so a new sheet needs no renumbering.
   document.querySelectorAll('.sheet-no').forEach((el, i, all) => { el.textContent = `${w('sheet_word')} ${i + 1} / ${all.length}`; });
@@ -492,6 +498,8 @@ n	title	text	parts	source
 
   // "Exists today" is built or in progress. Planned, outlook and removed parts do not exist today.
   const exists = (p) => p.status === 'built' || p.status === 'in-progress';
+  // A link exists today when both ends do, unless its own status (an optional column) says it is not built.
+  const linkLive = (l) => exists(byId.get(l.from)) && exists(byId.get(l.to)) && (!l.status || l.status === 'built' || l.status === 'in-progress');
   const focusOf = S.map((s) => (s.parts === '*' ? null : new Set(s.parts.split(' ').filter(Boolean))));
   const inFocus = (p, si) => !focusOf[si] || focusOf[si].has(p.id);
 
@@ -513,7 +521,7 @@ n	title	text	parts	source
       if (a.area === b.area || !visible(a) || !visible(b) || !inFocus(a, si) || !inFocus(b, si)) continue;
       const k = pairKey(a.area, b.area);
       if (!m.has(k)) { const [x, y] = k.split('|'); m.set(k, { a: x, b: y, ab: false, ba: false, labels: [], live: false }); }
-      const e = m.get(k), live = exists(a) && exists(b);
+      const e = m.get(k), live = linkLive(l);
       if (a.area === e.a) e.ab = true; else e.ba = true;
       e.live = e.live || live;
       const t = live ? l.label : '[' + l.label + ']';
@@ -753,8 +761,8 @@ n	title	text	parts	source
   function card(id) {
     const p = byId.get(id), conn = [];
     for (const l of L) {
-      if (l.from === id) conn.push({ o: byId.get(l.to), d: '→', lb: l.label });
-      if (l.to === id) conn.push({ o: byId.get(l.from), d: '←', lb: l.label });
+      if (l.from === id) conn.push({ o: byId.get(l.to), d: '→', l });
+      if (l.to === id) conn.push({ o: byId.get(l.from), d: '←', l });
     }
     let h = `<h3 id="card-t">${esc(p.name)}</h3><p class="meta">${esc(p.kind)} · ${esc(areaById.get(p.area).name)} · <span class="stt st-${p.status}">${esc(w('st_' + p.status))}</span></p>`;
     h += `<p>${rich(p.what)}</p>`;
@@ -762,7 +770,7 @@ n	title	text	parts	source
     if (p.assumed) h += `<p class="assumed"><b>${esc(w('assumed_word'))}:</b> ${rich(p.assumed)}</p>`;
     if (conn.length) {
       h += `<h4>${esc(w('connections'))}</h4><ul>`;
-      for (const x of conn) h += `<li>${x.d} <button type="button" data-go="${x.o.id}">${esc(x.o.ref + ' ' + x.o.name)}</button><span class="lb">${esc(x.lb)}${exists(x.o) && exists(p) ? '' : ' · ' + esc(w('st_' + (exists(x.o) ? p.status : x.o.status)))}</span></li>`;
+      for (const x of conn) h += `<li>${x.d} <button type="button" data-go="${x.o.id}">${esc(x.o.ref + ' ' + x.o.name)}</button><span class="lb">${esc(x.l.label)}${linkLive(x.l) ? '' : ' · ' + esc(w('st_' + (!exists(x.o) ? x.o.status : !exists(p) ? p.status : x.l.status)))}</span><br><span class="src">${esc(x.l.source)}</span></li>`;
       h += `</ul>`;
     }
     h += `<p class="src">${esc(w('source_word'))}: ${esc(p.source)}</p>`;
@@ -809,7 +817,7 @@ n	title	text	parts	source
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { unselect(); return; }
-    if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if ((e.key === 'h' || e.key === 'H') && anyMissing) setHide(!HIDE);
     if (e.key === 'ArrowLeft') { e.preventDefault(); go(SI - 1); }
     if (e.key === 'ArrowRight') { e.preventDefault(); go(SI + 1); }
