@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><!-- no request for a favicon: the page loads nothing but itself -->
+<title>Mail-order shop</title>
+<style>
+/* A drawing set: a title block, sheet 1 (one schematic with a state per step), sheet 2 (notes).
+   Light is datasheet paper with blue ink; dark is a blueprint. Every colour is a token, because the
+   two surfaces need different values. Nothing here loads from another host. */
+:root {
+  --bg: #e7ecee; --sheet: #f7f8f5; --chip: #ffffff;
+  --ink: #14324f; --ink2: #46607a; --ink3: #5d7387; --line: #b1c0cc; --rule: #d6dee4; --ghost: #7b8fa2;
+  --grid: rgba(20, 50, 79, .05); --hatch: rgba(20, 50, 79, .10); --sel: rgba(180, 71, 15, .10);
+  --accent: #b4470f; --removed: #b3261e;
+  --c1: #2a78d6; --c2: #148a6a; --c3: #6a4fc4; --c4: #a07000; --c5: #c2457a; --c-out: #71869a;
+  --f-display: 'Barlow Condensed', 'Roboto Condensed', 'Arial Narrow', 'Helvetica Neue', system-ui, sans-serif;
+  --f-body: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a1f38; --sheet: #0f2b4d; --chip: #123257;
+    --ink: #dbe8f5; --ink2: #9db8d2; --ink3: #7d9ab7; --line: #3d6389; --rule: #1f4268; --ghost: #5f82a5;
+    --grid: rgba(190, 220, 250, .065); --hatch: rgba(190, 220, 250, .09); --sel: rgba(255, 181, 71, .12);
+    --accent: #ffb547; --removed: #ff8d7e;
+    --c1: #4d8fe0; --c2: #239a74; --c3: #8a78e6; --c4: #b88a1f; --c5: #d45a8c; --c-out: #6f8fae;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0a1f38; --sheet: #0f2b4d; --chip: #123257;
+  --ink: #dbe8f5; --ink2: #9db8d2; --ink3: #7d9ab7; --line: #3d6389; --rule: #1f4268; --ghost: #5f82a5;
+  --grid: rgba(190, 220, 250, .065); --hatch: rgba(190, 220, 250, .09); --sel: rgba(255, 181, 71, .12);
+  --accent: #ffb547; --removed: #ff8d7e;
+  --c1: #4d8fe0; --c2: #239a74; --c3: #8a78e6; --c4: #b88a1f; --c5: #d45a8c; --c-out: #6f8fae;
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background-color: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--f-body);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+/* The body never scrolls sideways: every wide thing sits in a box that scrolls on its own. */
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); padding-block: 20px 72px; display: grid; gap: 20px; }
+.wrap > * { min-width: 0; }
+button { font: inherit; color: inherit; }
+/* Words of 12 letters and more break by the rules of the page's language, which the script sets from page.tsv. */
+p, li { hyphens: auto; -webkit-hyphenate-limit-before: 4; -webkit-hyphenate-limit-after: 4; hyphenate-limit-chars: 12 4 4; }
+code { font: 400 .92em var(--f-mono); overflow-wrap: anywhere; }
+[hidden] { display: none !important; }
+a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* title block */
+.tb { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); border: 1.5px solid var(--ink); background: var(--sheet); }
+.tb-main { padding: 20px 22px 18px; display: grid; gap: 8px; align-content: end; border-right: 1px solid var(--ink); min-width: 0; }
+.tb-kicker { font: 500 11px var(--f-mono); letter-spacing: .12em; color: var(--ink2); text-transform: uppercase; }
+h1 { font: 600 clamp(40px, 8vw, 84px)/.92 var(--f-display); font-stretch: condensed; letter-spacing: -.01em; margin: 0; overflow-wrap: anywhere; }
+.tb-main p { margin: 0; max-width: 62ch; color: var(--ink2); font-size: 16px; }
+.tb-cells { display: grid; grid-template-columns: 1fr 1fr; margin: 0; }
+.tb-cells div { padding: 7px 12px 8px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); min-width: 0; }
+.tb-cells div:nth-child(odd) { border-left: 0; }
+.tb-cells div.wide { grid-column: 1 / -1; border-left: 0; }
+.tb-cells div:last-child { border-bottom: 0; }
+.tb-cells dt { font: 500 9.5px var(--f-mono); letter-spacing: .12em; color: var(--ink3); text-transform: uppercase; }
+.tb-cells dd { margin: 2px 0 0; font: 500 13.5px var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tb-cells dd.status { color: var(--accent); }
+
+/* sheets */
+.sheet { background: var(--sheet); border: 1.5px solid var(--ink); min-width: 0; }
+.sheet-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 14px 18px 12px; border-bottom: 1px solid var(--ink); }
+.sheet-no { font: 500 11px var(--f-mono); letter-spacing: .12em; color: var(--ink2); text-transform: uppercase; }
+h2 { font: 600 30px/1 var(--f-display); font-stretch: condensed; letter-spacing: .02em; margin: 0; text-transform: uppercase; }
+.sheet-h p { flex: 1 1 320px; margin: 0; color: var(--ink2); max-width: 70ch; font-size: 14.5px; text-wrap: pretty; }
+
+/* step control */
+.stepbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: stretch; padding: 16px 18px 6px; }
+.step { min-width: 44px; min-height: 44px; border: 1px solid var(--ink); background: var(--chip); cursor: pointer; font: 500 15px var(--f-mono); }
+.step:disabled { opacity: .35; cursor: default; }
+.ticks { display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 4px; list-style: none; margin: 0; padding: 0; }
+.ticks button { width: 100%; height: 100%; min-height: 44px; border: 1px solid var(--line); background: transparent; cursor: pointer; padding: 4px 2px; font: 600 17px var(--f-display); }
+.ticks button[aria-current="step"] { border-color: var(--accent); background: var(--sel); box-shadow: inset 0 -3px 0 var(--accent); }
+.tog-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.tog { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px 6px 10px; border: 1px solid var(--ink);
+  background: var(--chip); cursor: pointer; font: 500 14px var(--f-body); text-align: left; }
+.tog-sw { flex: none; width: 32px; height: 18px; border: 1px solid var(--ink); position: relative; }
+.tog-sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; background: var(--ink3); transition: transform .2s, background .2s; }
+.tog[aria-pressed="true"] .tog-sw::after { transform: translateX(14px); background: var(--accent); }
+.tog[aria-pressed="true"] { border-color: var(--accent); }
+.tog kbd { font: 400 11px var(--f-mono); color: var(--ink2); border: 1px solid var(--line); padding: 0 4px; }
+.cap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; padding: 10px 18px 14px; border-bottom: 1px solid var(--rule); }
+.cap-k { font: 500 11px var(--f-mono); letter-spacing: .1em; color: var(--ink2); text-transform: uppercase; }
+.cap h3 { font: 600 24px/1.05 var(--f-display); font-stretch: condensed; margin: 2px 0 6px; text-wrap: balance; }
+.cap p { margin: 0; max-width: 72ch; font-size: 15px; text-wrap: pretty; }
+.cap-n { display: grid; grid-auto-flow: column; gap: 18px; align-self: end; }
+.cap-n div { display: grid; text-align: right; }
+.cap-n b { font: 600 30px/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.cap-n span { font: 400 10px var(--f-mono); letter-spacing: .08em; color: var(--ink2); text-transform: uppercase; }
+.cap-n .pl b { color: var(--accent); }
+
+/* schematic */
+.fig { margin: 0; }
+.svgbox { overflow-x: auto; padding: 4px 0 0; }
+.svgbox svg { display: block; max-width: 100%; height: auto; }
+.fig figcaption { padding: 4px 18px 0; color: var(--ink2); font-size: 13.5px; max-width: 90ch; }
+.legend { display: flex; flex-wrap: wrap; gap: 12px 28px; padding: 12px 18px 18px; font-size: 13px; color: var(--ink2); }
+.legend dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 8px; margin: 0; align-content: start; align-items: center; }
+.legend dt { font: 500 11px var(--f-mono); color: var(--ink); }
+.legend dd { margin: 0; }
+.legend h4 { font: 500 10px var(--f-mono); letter-spacing: .12em; color: var(--ink3); margin: 0 0 4px; text-transform: uppercase; }
+.sw { display: inline-block; width: 26px; height: 13px; vertical-align: -2px; border: 1px solid var(--ink); background: var(--chip); }
+.sw.st-in-progress { background: repeating-linear-gradient(45deg, var(--hatch) 0 2px, transparent 2px 5px), var(--chip); border-width: 1.75px; }
+.sw.st-planned { border: 1.5px dashed var(--accent); background: transparent; }
+.sw.st-outlook { border: 1.5px dotted var(--ghost); background: transparent; }
+.sw.st-removed { border: 1.5px dashed var(--removed); background: linear-gradient(var(--removed), var(--removed)) center / 70% 1.5px no-repeat; }
+.sw.ln { height: 0; border: 0; border-top: 1.5px solid var(--ink); vertical-align: 3px; }
+.sw.ln.pl { border-top-style: dashed; }
+.sw.fl { clip-path: polygon(0 0, 80% 0, 100% 50%, 80% 100%, 0 100%); background: var(--ink2); border: 0; }
+
+svg .frame { fill: none; stroke: var(--ink); stroke-width: 1.25; }
+svg .frame2 { fill: none; stroke: var(--line); stroke-width: 1; }
+svg .tick { stroke: var(--ink); stroke-width: 1; }
+svg .tickl { font: 500 10px var(--f-mono); fill: var(--ink2); }
+svg .zbase { fill: var(--sheet); stroke: var(--ink); stroke-width: 1; }
+svg .zhatch { fill: url(#hatch); stroke: none; }
+svg .zone.unowned .zbase { stroke: var(--ink3); stroke-dasharray: 6 3; }
+svg .zone.empty { opacity: .45; }
+svg .hl { stroke: var(--hatch); stroke-width: 2; }
+svg .zt { font: 600 13px var(--f-display); font-stretch: condensed; letter-spacing: .1em; fill: var(--ink); }
+svg .zc { font: 400 10px var(--f-mono); fill: var(--ink2); }
+svg .zsep { stroke: var(--rule); stroke-width: 1; }
+svg .chip { cursor: pointer; transition: opacity .3s; }
+svg .chip:focus { outline: none; }
+svg .chip .b { fill: var(--chip); stroke: var(--ink); stroke-width: 1; transition: fill .3s, stroke-width .2s; }
+svg .chip .h { fill: none; stroke: none; }
+svg .chip .rf { font: 500 10px var(--f-mono); fill: var(--ink2); }
+svg .chip .nm { font: 500 12.5px var(--f-body); fill: var(--ink); }
+svg .chip .tg { font: 500 8.5px var(--f-mono); letter-spacing: .06em; fill: var(--accent); }
+svg .chip .sk { stroke: none; stroke-width: 1.2; }
+/* Status is a shape and a word, never colour alone. */
+svg .chip.st-in-progress .b { stroke-width: 1.75; }
+svg .chip.st-in-progress .h { fill: url(#hatch); }
+svg .chip.st-planned .b { fill: transparent; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 3; }
+svg .chip.st-outlook .b { fill: transparent; stroke: var(--ghost); stroke-width: 1.5; stroke-dasharray: 1.5 3; }
+svg .chip.st-outlook .nm, svg .chip.st-outlook .rf, svg .chip.st-outlook .tg { fill: var(--ink3); }
+svg .chip.st-removed .b { fill: transparent; stroke: var(--removed); stroke-dasharray: 4 3; }
+svg .chip.st-removed .nm, svg .chip.st-removed .tg { fill: var(--removed); }
+svg .chip.st-removed .sk { stroke: var(--removed); }
+svg .chip.off { opacity: .3; }
+svg .chip:focus-visible .b { stroke: var(--accent); stroke-width: 3; stroke-dasharray: none; }
+svg .chip.sel { opacity: 1; }
+svg .chip.sel .b { stroke-width: 3; fill: var(--sel); }
+svg.focusing .chip:not(.sel):not(.rel) { opacity: .25; }
+svg.focusing .chip.rel { opacity: 1; }
+svg.focusing .chip.rel .b { stroke-width: 2; }
+svg .wire .ln { fill: none; stroke: var(--ink); stroke-width: 1.25; }
+svg .wire.pl .ln { stroke-dasharray: 5 4; }
+svg .wire text { font: 400 9.5px var(--f-mono); fill: var(--ink2); }
+svg .mk { fill: var(--ink); }
+svg .flag path { fill: var(--sheet); stroke: var(--ink2); stroke-width: 1; }
+svg .flag.pl path { stroke-dasharray: 3 2; }
+svg .flag .fc { font: 500 9px var(--f-mono); fill: var(--ink); letter-spacing: .04em; }
+svg .flag .fl { font: 400 10px var(--f-mono); fill: var(--ink2); }
+
+/* parts list */
+.bom { border-top: 1px solid var(--ink); }
+.bom summary { cursor: pointer; padding: 14px 18px; font: 600 16px var(--f-display); font-stretch: condensed; letter-spacing: .06em; text-transform: uppercase; }
+.bom summary span { font: 400 11px var(--f-mono); letter-spacing: .06em; color: var(--ink2); text-transform: none; margin-left: 8px; }
+.tablebox { overflow-x: auto; padding: 0 18px 18px; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+th { text-align: left; font: 500 10px var(--f-mono); letter-spacing: .1em; color: var(--ink3); text-transform: uppercase; border-bottom: 1px solid var(--ink); padding: 6px 10px 6px 0; white-space: nowrap; }
+td { border-bottom: 1px solid var(--rule); padding: 6px 10px 6px 0; vertical-align: top; }
+td.m { font: 400 12px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ink2); }
+td.r button { font: 500 12px var(--f-mono); min-width: 44px; min-height: 36px; border: 1px solid var(--line); background: var(--chip); cursor: pointer; white-space: nowrap; }
+tr.sel td { background: var(--sel); }
+tr.sel td.r button { border-color: var(--accent); }
+.stt { font: 500 10px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.stt.st-planned, .stt.st-in-progress { color: var(--accent); } .stt.st-removed { color: var(--removed); } .stt.st-outlook { color: var(--ink3); }
+
+/* notes */
+.notes { padding: 14px 18px 18px; display: grid; gap: 14px 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); font-size: 14px; color: var(--ink2); }
+.notes h3 { font: 500 10px var(--f-mono); letter-spacing: .12em; color: var(--ink3); margin: 0 0 4px; text-transform: uppercase; }
+.notes p { margin: 0; max-width: 70ch; }
+.notes ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.notes li button, .card ul button, .card dd button { border: 0; background: none; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; text-align: left; }
+.notes .src, .card .src { font: 400 11px var(--f-mono); color: var(--ink3); overflow-wrap: anywhere; }
+
+/* part card */
+.card { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); width: min(380px, calc(100vw - 32px));
+  max-height: min(70vh, 560px); overflow: auto; background: var(--sheet); border: 1.5px solid var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, .22);
+  padding: 14px 16px 16px; z-index: 10; }
+.card[hidden] { display: none; }
+.card-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.card-h .r { font: 500 12px var(--f-mono); color: var(--ink2); letter-spacing: .06em; }
+.card-x { border: 1px solid var(--ink); background: var(--chip); min-height: 44px; padding: 3px 12px; cursor: pointer; font: 500 11px var(--f-mono); }
+.card h3 { font: 600 26px/1.05 var(--f-display); font-stretch: condensed; margin: 6px 0 2px; }
+.card .meta { font: 400 11px var(--f-mono); color: var(--ink2); text-transform: uppercase; letter-spacing: .08em; margin: 0 0 8px; }
+.card p { margin: 0 0 10px; }
+.card p.detail { color: var(--ink2); font-size: 14px; }
+.card p.assumed { border-left: 3px solid var(--accent); padding-left: 10px; font-size: 14px; }
+.card h4 { font: 500 10px var(--f-mono); letter-spacing: .12em; color: var(--ink3); margin: 0 0 4px; text-transform: uppercase; }
+.card ul { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.card ul .lb { font: 400 11px var(--f-mono); color: var(--ink2); margin-left: 6px; }
+.card .src { margin: 0; }
+noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); background: var(--sheet); }
+
+@media (max-width: 720px) {
+  /* On a phone the step numbers get a row of their own, so each stays wide enough for a finger. */
+  .stepbar { grid-template-columns: 1fr 1fr; }
+  .ticks { grid-column: 1 / -1; order: 3; }
+  .tog-row { order: 4; }
+  .tb { grid-template-columns: minmax(0, 1fr); }
+  .tb-main { border-right: 0; border-bottom: 1px solid var(--ink); padding: 16px 14px 14px; }
+  .cap { grid-template-columns: minmax(0, 1fr); }
+  .cap-n { justify-content: start; }
+  .cap-n div { text-align: left; }
+  .card { right: 12px; left: 12px; width: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); max-height: 62vh; }
+  .sheet-h, .stepbar, .cap, .legend, .notes, .bom summary { padding-inline: 12px; }
+  .tablebox { padding-inline: 12px; }
+  .fig figcaption { padding-inline: 12px; }
+  h2 { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="tb">
+    <div class="tb-main">
+      <div class="tb-kicker" data-w="kicker"></div>
+      <h1 data-w="title"></h1>
+      <p data-w="lead"></p>
+    </div>
+    <dl class="tb-cells">
+      <div><dt data-w="tb_drawing"></dt><dd data-w="drawing"></dd></div>
+      <div><dt data-w="tb_revision"></dt><dd data-w="revision"></dd></div>
+      <div><dt data-w="tb_date"></dt><dd data-w="date"></dd></div>
+      <div><dt data-w="tb_parts"></dt><dd id="tb-parts"></dd></div>
+      <div class="wide"><dt data-w="tb_status"></dt><dd class="status" data-w="status"></dd></div>
+      <div class="wide"><dt data-w="tb_source"></dt><dd data-w="source"></dd></div>
+    </dl>
+  </header>
+
+  <noscript><p>This page draws its schematic with a script. Without scripts, read the tables in the page source: they hold every fact the page shows.</p></noscript>
+
+  <section class="sheet" id="sheet-1" aria-labelledby="h-1">
+    <div class="sheet-h">
+      <span class="sheet-no"></span>
+      <h2 id="h-1" data-w="sheet1_title"></h2>
+      <p data-w="sheet1_lead"></p>
+    </div>
+    <div class="stepbar">
+      <button class="step" id="st-prev" type="button" data-w-aria="prev">&#x2190;</button>
+      <ol class="ticks" id="st-ticks"></ol>
+      <button class="step" id="st-next" type="button" data-w-aria="next">&#x2192;</button>
+      <div class="tog-row">
+        <button class="tog" id="st-play" type="button" aria-pressed="false"><span id="st-play-t"></span></button>
+        <button class="tog" id="st-hide" type="button" aria-pressed="false"><span class="tog-sw" aria-hidden="true"></span><span data-w="hide"></span> <kbd>H</kbd></button>
+        <button class="tog" id="st-theme" type="button"><span id="st-theme-t"></span></button>
+      </div>
+    </div>
+    <div class="cap" aria-live="polite">
+      <div>
+        <div class="cap-k" id="cap-k"></div>
+        <h3 id="cap-t"></h3>
+        <p id="cap-p"></p>
+        <p class="src" id="cap-s"></p>
+      </div>
+      <div class="cap-n">
+        <div><b id="n-focus"></b><span data-w="count_focus"></span></div>
+        <div><b id="n-exist"></b><span data-w="count_exist"></span></div>
+        <div class="pl"><b id="n-planned"></b><span data-w="count_planned"></span></div>
+      </div>
+    </div>
+    <figure class="fig">
+      <div class="svgbox" id="schem"></div>
+      <figcaption data-w="caption"></figcaption>
+    </figure>
+    <div class="legend">
+      <div><h4 data-w="legend_designators"></h4><dl id="lg-kinds"></dl></div>
+      <div><h4 data-w="legend_status"></h4><dl id="lg-status"></dl></div>
+      <div><h4 data-w="legend_lines"></h4><dl>
+        <dt><span class="sw ln"></span></dt><dd data-w="line_wire"></dd>
+        <dt class="lg-pl"><span class="sw ln pl"></span></dt><dd class="lg-pl" data-w="line_planned"></dd>
+        <dt><span class="sw fl"></span></dt><dd data-w="line_flag"></dd>
+      </dl></div>
+    </div>
+    <details class="bom" id="bom" open>
+      <summary><b data-w="parts_list"></b><span id="bom-n"></span></summary>
+      <div class="tablebox">
+        <table>
+          <thead><tr><th data-w="th_ref"></th><th data-w="th_part"></th><th data-w="th_kind"></th><th data-w="th_area"></th><th data-w="th_status"></th><th data-w="th_source"></th></tr></thead>
+          <tbody id="bom-body"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section class="sheet" id="sheet-2" aria-labelledby="h-2">
+    <div class="sheet-h">
+      <span class="sheet-no"></span>
+      <h2 id="h-2" data-w="sheet2_title"></h2>
+      <p data-w="sheet2_lead"></p>
+    </div>
+    <div class="notes">
+      <div><h3 data-w="notes_made_h"></h3><p><span id="note-n"></span> <span data-w="notes_made"></span></p></div>
+      <div><h3 data-w="notes_missing_h"></h3><ul id="note-missing"></ul></div>
+      <div><h3 data-w="notes_assumed_h"></h3><ul id="note-assumed"></ul></div>
+      <div><h3 data-w="notes_simple_h"></h3><p data-w="notes_simple"></p></div>
+      <div><h3 data-w="notes_left_h"></h3><p data-w="notes_left"></p></div>
+    </div>
+  </section>
+</div>
+
+<aside class="card" id="card" hidden tabindex="-1" aria-labelledby="card-t">
+  <div class="card-h"><span class="r" id="card-r"></span><button class="card-x" id="card-x" type="button" data-w="close"></button></div>
+  <div id="card-b"></div>
+</aside>
+
+<!-- The six blocks below are written by build.mjs from data/*.tsv. Do not edit them by hand. -->
+<script type="text/tab-separated-values" id="tsv-page">
+key	value
+title	Mail-order shop
+kicker	System drawing · an invented example
+lang	en
+lead	A small shop that sells by post: a storefront, an order desk, a warehouse and two outside services. Sheet 1 shows the parts and follows one order through them. Sheet 2 says what the page is made from and what does not exist yet.
+drawing	SHOP-01
+revision	1
+date	2026-12-04
+status	Running system with two planned parts. The plans are at the revisions named in the sources; nothing planned is built.
+source	data/*.tsv beside this page
+tb_drawing	Drawing
+tb_revision	Revision
+tb_date	Date
+tb_parts	Parts
+tb_status	Status
+tb_source	Source
+sheet_word	Sheet
+step_word	Step
+sheet1_title	Schematic
+sheet1_lead	Each block is one part of the shop. Press the arrow buttons, tap a step number or use the arrow keys to follow one order. Tap a part to read what it does, what it talks to and where that fact comes from.
+sheet2_title	Notes
+sheet2_lead	What this page is made from, which parts are only planned, what was assumed and what was left out. Read this before you rely on a detail.
+prev	Previous step
+next	Next step
+play	Play the steps
+pause	Pause
+hide	Show only what exists today
+theme	Theme
+theme_auto	as the system
+theme_light	paper
+theme_dark	blueprint
+count_focus	parts in this step
+count_exist	exist today
+count_planned	not built yet
+caption	How to read the drawing: a box is an area of the shop, with a zone reference from the frame (A1, B2). A block is one part; the letter of its designator is its kind and the number counts the parts of that kind. An arrow joins two areas that are neighbours on the sheet and carries the labels of the messages between them. A flag at the foot of a box names an area that is not a neighbour. A hatched box is an area the shop uses but does not own. A label in [brackets] belongs to a link that does not exist today: it is planned, or it was removed.
+legend_designators	Designators
+legend_status	Status of a part
+legend_lines	Lines
+st_built	built
+st_in-progress	in progress
+st_planned	planned
+st_outlook	outlook
+st_removed	removed
+tag_in-progress	IN WORK
+tag_planned	PLANNED
+tag_outlook	OUTLOOK
+tag_removed	REMOVED
+line_wire	arrow with labels: the two areas talk at this step
+line_planned	dashed: no link on this line exists today
+line_flag	flag: a link to an area elsewhere on the sheet
+parts_list	Parts list
+th_ref	Ref
+th_part	Part
+th_kind	Kind
+th_area	Area
+th_status	Status
+th_source	Source
+close	Close
+connections	Connections
+source_word	Source
+assumed_word	Assumed
+notes_made_h	Made from
+notes_made	parts, links and steps, kept as [tab-separated tables](https://en.wikipedia.org/wiki/Tab-separated_values) beside the page, each read from the file and line named as its source. The shop is invented to show the form of the page, so its sources are examples of the form and point at no real file.
+notes_missing_h	Does not exist yet
+notes_assumed_h	Assumed, not read
+notes_simple_h	Simplified
+notes_simple	One order with one parcel. Split deliveries, cancelled orders and failed payments are not drawn. The staff who run the shop appear only as the packing bench.
+notes_left_h	Left out on purpose
+notes_left	Customer names, prices, the names of the two outside services, and every address of a machine.
+none	None.
+</script>
+<script type="text/tab-separated-values" id="tsv-areas">
+id	name	short	owned
+front	Storefront	FRONT	yes
+orders	Orders	ORDERS	yes
+outside	Outside services	OUTSIDE	no
+warehouse	Warehouse	WAREHOUSE	yes
+</script>
+<script type="text/tab-separated-values" id="tsv-kinds">
+kind	letter	label
+service	U	service (a program that runs all the time)
+page	DS	page (something a person reads)
+store	M	store (where data is kept)
+job	Y	job (runs by the clock)
+station	W	work station (a person does this)
+external	X	outside part (used, not owned)
+</script>
+<script type="text/tab-separated-values" id="tsv-parts">
+id	name	kind	area	what	detail	status	assumed	source
+catalogue	Catalogue pages	page	front	The pages where a customer looks at the goods and their prices.	Static pages, rebuilt when a price or a description changes. They hold no customer data.	built		shop/catalogue/build.py:12
+basket	Basket and checkout	service	front	Keeps what the customer wants to buy and takes the delivery address.	Holds the basket in a signed cookie for 14 days. Asks the stock ledger before it lets the customer pay.	built		shop/basket/checkout.py:88
+tracking-page	Parcel tracking page	page	front	Will show the customer where the parcel is, without a visit to the carrier's site.	Planned for the autumn release. Reads the order database and the carrier's status feed.	planned		plans/tracking-page.md@r3
+paper-form	Paper order form	page	front	The printed form that customers posted before the shop had a checkout.	Withdrawn when the checkout had run for one year. Orders from old forms are typed in by hand.	removed		docs/history.md:31
+order-service	Order service	service	orders	Turns a paid basket into an order and tells every other part about it.	The only part that writes orders. It reserves the items, saves the order and asks for the confirmation mail in one transaction.	built		shop/orders/service.py:40
+order-store	Order database	store	orders	The record of every order and its state, from paid to delivered.	One table per order and one per order line. Nothing is deleted; a cancelled order keeps its row.	built		shop/orders/schema.sql:1
+stock-ledger	Stock ledger	store	orders	Says how many of each item are on the shelf and how many are reserved.	A reservation lowers the free count at once. The shelf count changes only when a parcel is packed.	built		shop/stock/ledger.py:19
+mailer	Mail sender	service	orders	Sends the confirmation and the dispatch note to the customer.	Sends through the shop's own mail account. A failed mail is tried again three times, then listed for the staff.	built		shop/mail/send.py:55
+returns-desk	Returns desk	service	orders	Will record a parcel that comes back and put its items on the shelf again.	Proposed in the returns plan. Today a return is a note in a spreadsheet and a manual stock correction.	planned	The plan does not say who pays the return postage; the page assumes the shop does.	plans/returns.md@r2
+pick-list	Pick-list job	job	warehouse	Prints the list of items to take from the shelves for the open orders.	Runs every 30 minutes in opening hours. Reads every paid order that is not packed yet and sorts the lines by shelf.	built	The interval of 30 minutes is not in the repository; the warehouse lead reported it.	ops/cron/pick-list.cron:3
+packing	Packing bench	station	warehouse	Where a person packs the items, prints the label and marks the order as shipped.	One bench with a label printer and a scanner. The scan of the label is what marks the order as shipped.	built		docs/warehouse.md:14
+stock-sync	Stock count sync	job	warehouse	Brings the hand count of the shelves into the stock ledger each week.	In progress: the import works for one of the three shelf rows. The other two are still corrected by hand.	in-progress		shop/stock/sync.py:7; plans/stock-count.md@r1
+payment	Payment provider	external	outside	Takes the customer's money and tells the shop when the payment is done.	An outside service. The shop never sees the card number; it gets a payment id and a paid notice.	built		shop/basket/pay.py:23
+carrier	Parcel carrier	external	outside	Collects the parcels each afternoon and delivers them.	An outside service. It gives each parcel a number at the packing bench and reports the parcel's status.	built		docs/warehouse.md:40
+</script>
+<script type="text/tab-separated-values" id="tsv-links">
+from	to	label	source
+catalogue	basket	add to basket	shop/catalogue/build.py:64
+basket	stock-ledger	in stock?	shop/basket/checkout.py:102
+basket	payment	charge	shop/basket/pay.py:23
+payment	order-service	paid notice	shop/orders/service.py:40
+order-service	order-store	save order	shop/orders/service.py:61
+order-service	stock-ledger	reserve items	shop/orders/service.py:58
+order-service	mailer	confirmation	shop/orders/service.py:70
+order-store	pick-list	open orders	ops/cron/pick-list.cron:3
+pick-list	packing	pick list	docs/warehouse.md:14
+packing	order-service	shipped	shop/orders/service.py:95
+packing	stock-ledger	items taken	shop/stock/ledger.py:44
+packing	carrier	parcel	docs/warehouse.md:40
+order-service	mailer	dispatch note	shop/orders/service.py:99
+carrier	tracking-page	parcel status	plans/tracking-page.md@r3
+order-store	tracking-page	order state	plans/tracking-page.md@r3
+stock-sync	stock-ledger	counted stock	shop/stock/sync.py:7
+returns-desk	order-store	return record	plans/returns.md@r2
+returns-desk	stock-ledger	items back	plans/returns.md@r2
+paper-form	order-service	posted order	docs/history.md:31
+</script>
+<script type="text/tab-separated-values" id="tsv-steps">
+n	title	text	parts	source
+1	The whole shop	Every part of the shop on one sheet, and the lines between its areas. Parts with a dashed outline are planned and do not exist yet. Step forward to follow one order from the basket to the parcel.	*	docs/overview.md:1
+2	A customer fills the basket	The customer picks goods on the catalogue pages. The basket asks the stock ledger if each item is on the shelf before it lets the customer go on to pay.	catalogue basket stock-ledger	shop/basket/checkout.py:88
+3	The customer pays	The basket sends the customer to the payment provider. The shop does not see the card. When the money is taken, the provider sends a paid notice to the order service.	basket payment order-service	shop/basket/pay.py:23
+4	The order is recorded	The order service does three things together: it reserves the items in the stock ledger, saves the order, and asks the mail sender for the confirmation.	order-service stock-ledger order-store mailer	shop/orders/service.py:40
+5	Pick and pack	The pick-list job prints the open orders, sorted by shelf. At the packing bench a person packs the items and prints the label. The scan of the label marks the order as shipped and takes the items off the stock ledger.	order-store pick-list packing stock-ledger order-service	docs/warehouse.md:14
+6	The parcel leaves	The carrier collects the parcel, and the mail sender sends the dispatch note. Today the customer follows the parcel on the carrier's site. The planned tracking page will show it in the shop.	packing carrier order-service mailer tracking-page	docs/warehouse.md:40; plans/tracking-page.md@r3
+</script>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const tsv = (id) => {
+    const lines = document.getElementById('tsv-' + id).textContent.trim().split('\n');
+    const head = lines[0].split('\t');
+    return lines.slice(1).map((l) => { const r = l.split('\t'); return Object.fromEntries(head.map((h, i) => [h, (r[i] || '').trim()])); });
+  };
+  const WORDS = new Map(tsv('page').map((r) => [r.key, r.value]));
+  const w = (key) => (WORDS.has(key) ? WORDS.get(key) : '[' + key + ']');
+  const A = tsv('areas'), K = tsv('kinds'), P = tsv('parts'), L = tsv('links'), S = tsv('steps');
+  const byId = new Map(P.map((p) => [p.id, p]));
+  const areaById = new Map(A.map((a) => [a.id, a]));
+  const kindOf = new Map(K.map((k) => [k.kind, k]));
+
+  // The page's own words come from the page table, so a translation changes one file.
+  // A link is written as [text](https://…) in page.tsv, in a part's what, detail and assumed, and in a step's text.
+  // The text is escaped first, so the only markup that can come out of a table is this link.
+  // A name from the system's code is written between backticks. The text is escaped first, so no other markup comes out of a table.
+  const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
+  document.documentElement.lang = w('lang');
+  document.querySelectorAll('[data-w]').forEach((el) => { el.innerHTML = rich(w(el.dataset.w)); });
+  // Sheets are numbered by the page, so a new sheet needs no renumbering.
+  document.querySelectorAll('.sheet-no').forEach((el, i, all) => { el.textContent = `${w('sheet_word')} ${i + 1} / ${all.length}`; });
+  document.querySelectorAll('[data-w-aria]').forEach((el) => { el.setAttribute('aria-label', w(el.dataset.wAria)); });
+
+  // Reference designators: the letter is the kind, the number is the place in the parts table.
+  const cnt = {};
+  P.forEach((p) => { const l = kindOf.get(p.kind).letter; cnt[l] = (cnt[l] || 0) + 1; p.ref = l + cnt[l]; });
+  // A concept colour per owned area, the same in the drawing and wherever the area is named.
+  let ci = 0;
+  A.forEach((a) => { a.col = a.owned === 'yes' ? `--c${(ci++ % 5) + 1}` : '--c-out'; });
+
+  // "Exists today" is built or in progress. Planned, outlook and removed parts do not exist today.
+  const exists = (p) => p.status === 'built' || p.status === 'in-progress';
+  // A link exists today when both ends do, unless its own status (an optional column) says it is not built.
+  const linkLive = (l) => exists(byId.get(l.from)) && exists(byId.get(l.to)) && (!l.status || l.status === 'built' || l.status === 'in-progress');
+  const focusOf = S.map((s) => (s.parts === '*' ? null : new Set(s.parts.split(' ').filter(Boolean))));
+  const inFocus = (p, si) => !focusOf[si] || focusOf[si].has(p.id);
+
+  let SI = 0, SEL = null, HIDE = false, OPENER = null, LO = null, GEO = null, playT = 0;
+  const KEY = 'explainer:' + w('drawing');
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(KEY + ':' + k); localStorage.setItem(KEY + ':' + k, v); } catch (e) { /* storage blocked: the page works without it */ } return null; };
+  // With every part built there is nothing to hide: the switch, its counter and its legend line step aside.
+  const anyMissing = P.some((p) => !exists(p)) || L.some((l) => !linkLive(l));
+  HIDE = anyMissing && store('hide') === '1';
+  document.querySelectorAll('#st-hide, .cap-n .pl, .lg-pl').forEach((el) => { el.hidden = !anyMissing; });
+  const visible = (p) => !HIDE || exists(p);
+
+  // Area-to-area connections at a step: the links whose two ends are both shown and both in the step.
+  const pairKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+  const pairsAt = (si) => {
+    const m = new Map();
+    for (const l of L) {
+      const a = byId.get(l.from), b = byId.get(l.to);
+      if (a.area === b.area || !visible(a) || !visible(b) || (HIDE && !linkLive(l)) || !inFocus(a, si) || !inFocus(b, si)) continue;
+      const k = pairKey(a.area, b.area);
+      if (!m.has(k)) { const [x, y] = k.split('|'); m.set(k, { a: x, b: y, ab: false, ba: false, labels: [], live: false }); }
+      const e = m.get(k), live = linkLive(l);
+      if (a.area === e.a) e.ab = true; else e.ba = true;
+      e.live = e.live || live;
+      const t = live ? l.label : '[' + l.label + ']';
+      if (!e.labels.includes(t)) e.labels.push(t);
+    }
+    return m;
+  };
+  let PAIRS = [];
+
+  // Text is measured with the same fonts the page uses, so a name is cut exactly where its block ends.
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const cv = document.createElement('canvas').getContext('2d');
+  const tw = (t, font) => { cv.font = font; return cv.measureText(t).width; };
+  const fit = (t, max, font) => {
+    if (tw(t, font) <= max) return t;
+    let s = t;
+    while (s.length > 1 && tw(s + '…', font) > max) s = s.slice(0, -1);
+    return s.replace(/\s+$/, '') + '…';
+  };
+  const F_NAME = (px) => `500 ${px}px ${css('--f-body')}`;
+  const F_MONO = (px, wt) => `${wt || 400} ${px}px ${css('--f-mono')}`;
+
+  const svgBox = $('#schem');
+
+  // The layout re-flows with the width: three columns of areas, two, or one on a phone.
+  function layout(W) {
+    const cols = W >= 1040 && A.length > 4 ? 3 : W >= 640 && A.length > 1 ? 2 : 1;
+    const M = 22, GX = cols > 1 ? 96 : 0, GY = 46, PAD = 10, GAP = 6, CH = 40, HEAD = 32, FL = 17;
+    const zw = (W - 2 * M - (cols - 1) * GX) / cols;
+    const k = Math.max(1, Math.floor((zw - 2 * PAD + GAP) / ((cols === 1 ? 112 : 136) + GAP)));
+    const cw = (zw - 2 * PAD - (k - 1) * GAP) / k;
+    const pos = {};
+    A.forEach((a, i) => { pos[a.id] = { r: Math.floor(i / cols), c: i % cols }; });
+    const adj = (a, b) => { const p = pos[a], q = pos[b]; return (p.r === q.r && Math.abs(p.c - q.c) === 1) || (p.c === q.c && Math.abs(p.r - q.r) === 1); };
+    // Room for flags is the most any step needs, so the boxes keep their size from step to step.
+    const maxF = {};
+    PAIRS.forEach((m) => {
+      const n = {};
+      for (const e of m.values()) if (!adj(e.a, e.b)) { n[e.a] = (n[e.a] || 0) + 1; n[e.b] = (n[e.b] || 0) + 1; }
+      for (const id in n) maxF[id] = Math.max(maxF[id] || 0, n[id]);
+    });
+    return { W, cols, pos, adj, maxF, M, GX, GY, PAD, GAP, CH, HEAD, FL, zw, k, cw };
+  }
+
+  function geom() {
+    const lo = LO, zones = {}, chips = {};
+    const list = (id) => P.filter((p) => p.area === id && visible(p));
+    const zh = (id) => {
+      const rows = Math.ceil(list(id).length / lo.k), f = lo.maxF[id] || 0;
+      return lo.HEAD + (rows ? lo.PAD + rows * lo.CH + (rows - 1) * lo.GAP : 0) + lo.PAD + (f ? f * lo.FL + 6 : 0);
+    };
+    const rows = [];
+    A.forEach((a) => { (rows[lo.pos[a.id].r] = rows[lo.pos[a.id].r] || []).push(a); });
+    let y = lo.M;
+    rows.forEach((row, r) => {
+      const h = Math.max(...row.map((a) => zh(a.id)));
+      row.forEach((a) => {
+        const c = lo.pos[a.id].c;
+        zones[a.id] = { id: a.id, r, c, x: lo.M + c * (lo.zw + lo.GX), y, w: lo.zw, h, ref: String.fromCharCode(65 + r) + (c + 1), f: lo.maxF[a.id] || 0 };
+      });
+      y += h + lo.GY;
+    });
+    for (const a of A) {
+      const z = zones[a.id];
+      list(a.id).forEach((p, n) => {
+        chips[p.id] = { x: z.x + lo.PAD + (n % lo.k) * (lo.cw + lo.GAP), y: z.y + lo.HEAD + lo.PAD + Math.floor(n / lo.k) * (lo.CH + lo.GAP) };
+      });
+    }
+    return { zones, chips, H: y - lo.GY + lo.M };
+  }
+
+  function frameSvg(G) {
+    const lo = LO, H = G.H;
+    let s = `<rect class="frame" x="6.5" y="6.5" width="${lo.W - 13}" height="${H - 13}"/>`;
+    s += `<rect class="frame2" x="${lo.M - 6.5}" y="${lo.M - 6.5}" width="${lo.W - 2 * lo.M + 13}" height="${H - 2 * lo.M + 13}"/>`;
+    const colX = [], rowY = [];
+    for (const z of Object.values(G.zones)) { colX[z.c] = z.x + z.w / 2; rowY[z.r] = z.y + z.h / 2; }
+    colX.forEach((x, c) => {
+      s += `<text class="tickl" x="${x}" y="${lo.M - 8}" text-anchor="middle">${c + 1}</text><text class="tickl" x="${x}" y="${H - lo.M + 16}" text-anchor="middle">${c + 1}</text>`;
+      if (c > 0) { const bx = (colX[c - 1] + x) / 2; s += `<line class="tick" x1="${bx}" y1="6.5" x2="${bx}" y2="${lo.M - 6.5}"/><line class="tick" x1="${bx}" y1="${H - lo.M + 6.5}" x2="${bx}" y2="${H - 6.5}"/>`; }
+    });
+    rowY.forEach((y, r) => {
+      const ch = String.fromCharCode(65 + r);
+      s += `<text class="tickl" x="${lo.M / 2 + 3}" y="${y + 3}" text-anchor="middle">${ch}</text><text class="tickl" x="${lo.W - lo.M / 2 - 3}" y="${y + 3}" text-anchor="middle">${ch}</text>`;
+      if (r > 0) { const by = (rowY[r - 1] + y) / 2; s += `<line class="tick" x1="6.5" y1="${by}" x2="${lo.M - 6.5}" y2="${by}"/><line class="tick" x1="${lo.W - lo.M + 6.5}" y1="${by}" x2="${lo.W - 6.5}" y2="${by}"/>`; }
+    });
+    return s;
+  }
+
+  // A wire joins two neighbouring areas. Its labels are the labels of the links it stands for.
+  function wireSvg(G, e) {
+    const lo = LO, Az = G.zones[e.a], Bz = G.zones[e.b], mk = 'url(#mk)';
+    let out = '';
+    if (Az.r === Bz.r) {
+      const [Pz, Qz] = Az.c < Bz.c ? [Az, Bz] : [Bz, Az];
+      const pq = Pz === Az ? e.ab : e.ba, qp = Pz === Az ? e.ba : e.ab;
+      const x1 = Pz.x + Pz.w + 2, x2 = Qz.x - 2, y = Pz.y + Math.min(76, Math.min(Pz.h, Qz.h) - 12);
+      out += `<path class="ln" d="M${x1},${y} H${x2}"${pq ? ` marker-end="${mk}"` : ''}${qp ? ` marker-start="${mk}"` : ''}/>`;
+      const max = lo.GX - 8, F = F_MONO(9.5);
+      const lines = e.labels.slice(0, 4).map((t) => fit(t, max, F));
+      if (e.labels.length > 4) lines[3] = '+' + (e.labels.length - 3);
+      const cx = (x1 + x2) / 2;
+      lines.forEach((t, i) => { out += `<text x="${cx}" y="${y - 6 - (lines.length - 1 - i) * 12}" text-anchor="middle">${esc(t)}</text>`; });
+    } else {
+      const [Pz, Qz] = Az.r < Bz.r ? [Az, Bz] : [Bz, Az];
+      const pq = Pz === Az ? e.ab : e.ba, qp = Pz === Az ? e.ba : e.ab;
+      const x = Pz.x + Math.min(Pz.w * 0.5, 150), y1 = Pz.y + Pz.h + 2, y2 = Qz.y - 2;
+      out += `<path class="ln" d="M${x},${y1} V${y2}"${pq ? ` marker-end="${mk}"` : ''}${qp ? ` marker-start="${mk}"` : ''}/>`;
+      const F = F_MONO(9.5), max = Pz.w - (x - Pz.x) - 16;
+      const half = Math.ceil(e.labels.length / 2);
+      const two = e.labels.length > 2 ? [e.labels.slice(0, half).join(' · '), e.labels.slice(half).join(' · ')] : [e.labels.join(' · ')];
+      two.forEach((t, i) => { out += `<text x="${x + 8}" y="${(y1 + y2) / 2 + 3 + (i - (two.length - 1) / 2) * 12}">${esc(fit(t, max, F))}</text>`; });
+    }
+    return out;
+  }
+
+  // A flag at the foot of a box names an area elsewhere on the sheet, with its zone reference.
+  function flagsSvg(G, id, si) {
+    const lo = LO, z = G.zones[id], items = [];
+    for (const e of PAIRS[si].values()) {
+      if (e.a !== id && e.b !== id) continue;
+      const other = e.a === id ? e.b : e.a;
+      if (lo.adj(id, other)) continue;
+      items.push({ other, out: e.a === id ? e.ab : e.ba, inn: e.a === id ? e.ba : e.ab, labels: e.labels, live: e.live });
+    }
+    let s = '';
+    const y0 = z.h - lo.PAD - z.f * lo.FL + 6;
+    items.forEach((it, i) => {
+      const y = y0 + i * lo.FL, x = lo.PAD;
+      const code = areaById.get(it.other).short + ' ' + G.zones[it.other].ref;
+      const fw = tw(code, F_MONO(9, 500)) + 14, tip = 5;
+      let d;
+      if (it.out && it.inn) d = `M${x + tip},${y - 6} h${fw - 2 * tip} l${tip},6 l${-tip},6 h${-(fw - 2 * tip)} l${-tip},-6 z`;
+      else if (it.out) d = `M${x},${y - 6} h${fw - tip} l${tip},6 l${-tip},6 h${-(fw - tip)} z`;
+      else d = `M${x + tip},${y - 6} h${fw - tip} v12 h${-(fw - tip)} l${-tip},-6 z`;
+      const lab = fit(it.labels.join(', '), z.w - 2 * lo.PAD - fw - 8, F_MONO(10));
+      s += `<g class="flag${it.live ? '' : ' pl'}"><path d="${d}"/><text class="fc" x="${x + fw / 2}" y="${y + 3}" text-anchor="middle">${esc(code)}</text><text class="fl" x="${x + fw + 7}" y="${y + 3.5}">${esc(lab)}</text></g>`;
+    });
+    return s;
+  }
+
+  // Draws the whole sheet for the current width and the hide switch. Steps only change classes and wires.
+  function render() {
+    PAIRS = S.map((_, si) => pairsAt(si));
+    const W = Math.max(288, Math.floor(svgBox.clientWidth));
+    LO = layout(W);
+    const lo = LO, G = (GEO = geom());
+    let s = `<svg id="sv" viewBox="0 0 ${lo.W} ${G.H}" width="${lo.W}" height="${G.H}" role="group" aria-label="">`;
+    s += `<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hl" x1="0" y1="0" x2="0" y2="7"/></pattern>`;
+    s += `<marker id="mk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L8,4 L0,8 z"/></marker></defs>`;
+    s += frameSvg(G) + `<g id="wires"></g>`;
+    for (const a of A) {
+      const z = G.zones[a.id], n = P.filter((p) => p.area === a.id);
+      const shownN = n.filter(visible).length;
+      s += `<g class="zone${a.owned === 'yes' ? '' : ' unowned'}${shownN ? '' : ' empty'}" transform="translate(${z.x},${z.y})">`;
+      s += `<rect class="zbase" width="${z.w}" height="${z.h}"/>`;
+      if (a.owned !== 'yes') s += `<rect class="zhatch" width="${z.w}" height="${z.h}"/>`;
+      s += `<rect x="10" y="11" width="8" height="8" style="fill:var(${a.col})"/>`;
+      s += `<text class="zt" x="24" y="20">${esc(a.name.toUpperCase())}</text>`;
+      s += `<text class="zc" x="${z.w - 10}" y="20" text-anchor="end">${z.ref} · ${n.filter(exists).length}/${n.length}</text>`;
+      s += `<line class="zsep" x1="0" y1="${lo.HEAD - 2}" x2="${z.w}" y2="${lo.HEAD - 2}"/>`;
+      s += `<g data-flags="${a.id}"></g></g>`;
+    }
+    for (const p of P) {
+      const c = G.chips[p.id];
+      if (!c) continue;
+      const tag = p.status === 'built' ? '' : w('tag_' + p.status);
+      const room = lo.cw - 12;
+      const px = [12.5, 11.5, 10.5].find((z) => tw(p.name, F_NAME(z)) <= room) || 10.5;
+      const name = fit(p.name, room, F_NAME(px)), nw = tw(name, F_NAME(px));
+      s += `<g class="chip st-${p.status}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.ref + ', ' + p.name + ', ' + w('st_' + p.status))}" transform="translate(${c.x},${c.y})">`;
+      s += `<rect class="b" x="0.5" y="0.5" width="${lo.cw - 1}" height="${lo.CH - 1}" rx="1.5"/><rect class="h" x="0.5" y="0.5" width="${lo.cw - 1}" height="${lo.CH - 1}"/>`;
+      s += `<text class="rf" x="6" y="13">${esc(p.ref)}</text><text class="tg" x="${lo.cw - 6}" y="12" text-anchor="end">${esc(tag)}</text>`;
+      s += `<text class="nm" x="6" y="31" style="font-size:${px}px">${esc(name)}</text>`;
+      if (p.status === 'removed') s += `<line class="sk" x1="5" y1="27" x2="${7 + nw}" y2="27"/>`;
+      s += `</g>`;
+    }
+    svgBox.innerHTML = s + `</svg>`;
+    svgBox.querySelectorAll('.chip').forEach((g) => {
+      g.addEventListener('click', () => select(g.dataset.id, g));
+      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(g.dataset.id, g); } });
+    });
+    apply(SI);
+  }
+
+  // One selection of a step moves everything: the drawing, the caption, the counters and the parts list.
+  function apply(si) {
+    SI = si;
+    const st = S[si], sv = $('#sv'), G = GEO;
+    const shown = P.filter(visible), foc = shown.filter((p) => inFocus(p, si));
+    sv.querySelectorAll('.chip').forEach((g) => g.classList.toggle('off', !inFocus(byId.get(g.dataset.id), si)));
+    let wires = '';
+    for (const e of PAIRS[si].values()) if (LO.adj(e.a, e.b)) wires += `<g class="wire${e.live ? '' : ' pl'}">${wireSvg(G, e)}</g>`;
+    $('#wires').innerHTML = wires;
+    for (const a of A) sv.querySelector(`[data-flags="${a.id}"]`).innerHTML = flagsSvg(G, a.id, si);
+    sv.setAttribute('aria-label', `${w('step_word')} ${st.n} / ${S.length}: ${st.title}. ${foc.map((p) => p.ref + ' ' + p.name).join(', ')}.`);
+    $('#cap-k').textContent = `${w('step_word')} ${st.n} / ${S.length}`;
+    $('#cap-t').textContent = st.title;
+    $('#cap-p').innerHTML = rich(st.text);
+    $('#cap-s').textContent = `${w('source_word')}: ${st.source}`;
+    $('#n-focus').textContent = foc.length;
+    $('#n-exist').textContent = foc.filter(exists).length;
+    $('#n-planned').textContent = foc.filter((p) => !exists(p) && p.status !== 'removed').length;
+    $('#st-prev').disabled = si === 0; $('#st-next').disabled = si === S.length - 1;
+    document.querySelectorAll('#st-ticks button').forEach((b, i) => { if (i === si) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+    document.querySelectorAll('#bom-body tr').forEach((tr) => { const p = byId.get(tr.dataset.id); tr.hidden = !visible(p) || !inFocus(p, si); });
+    $('#bom-n').textContent = `${foc.length} / ${P.length} · ${w('step_word')} ${st.n}`;
+    markSel();
+  }
+
+  // One selection of a part marks it in the drawing and in the parts list, and opens its card.
+  function markSel() {
+    const sv = $('#sv'), rel = new Set();
+    for (const l of L) { if (l.from === SEL) rel.add(l.to); if (l.to === SEL) rel.add(l.from); }
+    sv.classList.toggle('focusing', !!SEL);
+    sv.querySelectorAll('.chip').forEach((g) => {
+      g.classList.toggle('sel', g.dataset.id === SEL);
+      g.classList.toggle('rel', rel.has(g.dataset.id));
+      g.setAttribute('aria-pressed', String(g.dataset.id === SEL));
+    });
+    document.querySelectorAll('#bom-body tr').forEach((tr) => tr.classList.toggle('sel', tr.dataset.id === SEL));
+  }
+  function select(id, opener) {
+    if (opener) OPENER = opener;
+    SEL = id; markSel(); card(id);
+    $('#card').focus();
+  }
+  function unselect() {
+    if (!SEL) return;
+    const id = SEL;
+    SEL = null; $('#card').hidden = true; markSel();
+    // Focus goes back to where the reader was: the opener, or the part's block if the opener is gone.
+    const back = OPENER && document.contains(OPENER) && !OPENER.closest('[hidden]') ? OPENER : document.querySelector(`.chip[data-id="${id}"]`);
+    OPENER = null;
+    if (back) back.focus();
+  }
+  function card(id) {
+    const p = byId.get(id), conn = [];
+    for (const l of L) {
+      if (l.from === id) conn.push({ o: byId.get(l.to), d: '→', l });
+      if (l.to === id) conn.push({ o: byId.get(l.from), d: '←', l });
+    }
+    let h = `<h3 id="card-t">${esc(p.name)}</h3><p class="meta">${esc(p.kind)} · ${esc(areaById.get(p.area).name)} · <span class="stt st-${p.status}">${esc(w('st_' + p.status))}</span></p>`;
+    h += `<p>${rich(p.what)}</p>`;
+    if (p.detail) h += `<p class="detail">${rich(p.detail)}</p>`;
+    if (p.assumed) h += `<p class="assumed"><b>${esc(w('assumed_word'))}:</b> ${rich(p.assumed)}</p>`;
+    if (conn.length) {
+      h += `<h4>${esc(w('connections'))}</h4><ul>`;
+      for (const x of conn) h += `<li>${x.d} <button type="button" data-go="${x.o.id}">${esc(x.o.ref + ' ' + x.o.name)}</button><span class="lb">${esc(x.l.label)}${linkLive(x.l) ? '' : ' · ' + esc(w('st_' + (!exists(x.o) ? x.o.status : !exists(p) ? p.status : x.l.status)))}</span><br><span class="src">${esc(x.l.source)}</span></li>`;
+      h += `</ul>`;
+    }
+    h += `<p class="src">${esc(w('source_word'))}: ${esc(p.source)}</p>`;
+    $('#card-r').textContent = p.ref;
+    $('#card-b').innerHTML = h;
+    $('#card').hidden = false;
+    $('#card-b').querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => select(b.dataset.go)));
+  }
+  const goBtn = (p) => `<button type="button" data-id="${p.id}">${esc(p.ref + ' ' + p.name)}</button>`;
+
+  // Step controls: buttons, direct choice, the arrow keys, and a play button that is also the pause button.
+  const play = (on) => {
+    clearInterval(playT); playT = 0;
+    if (on) playT = setInterval(() => { if (SI < S.length - 1) apply(SI + 1); if (SI === S.length - 1) play(false); }, 4000);
+    $('#st-play').setAttribute('aria-pressed', String(on));
+    $('#st-play-t').textContent = on ? '❚❚ ' + w('pause') : '▶ ' + w('play');
+  };
+  const go = (si) => { play(false); if (si >= 0 && si < S.length) apply(si); };
+  $('#st-ticks').innerHTML = S.map((s, i) => `<li><button type="button" data-si="${i}" aria-label="${esc(w('step_word') + ' ' + s.n + ': ' + s.title)}">${esc(s.n)}</button></li>`).join('');
+  $('#st-ticks').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(+b.dataset.si); });
+  $('#st-prev').addEventListener('click', () => go(SI - 1));
+  $('#st-next').addEventListener('click', () => go(SI + 1));
+  $('#st-play').addEventListener('click', () => { const on = !playT; if (on && SI === S.length - 1) apply(0); play(on); });
+  $('#card-x').addEventListener('click', unselect);
+  const setHide = (on) => {
+    HIDE = on; store('hide', on ? '1' : '0');
+    $('#st-hide').setAttribute('aria-pressed', String(on));
+    if (SEL && !visible(byId.get(SEL))) unselect();
+    render();
+  };
+  $('#st-hide').addEventListener('click', () => setHide(!HIDE));
+  $('#st-hide').setAttribute('aria-pressed', String(HIDE));
+
+  // Theme: follows the system until the reader picks one.
+  const THEMES = ['auto', 'light', 'dark'];
+  const setTheme = (t) => {
+    if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
+    store('theme', t);
+    $('#st-theme-t').textContent = `${w('theme')}: ${w('theme_' + t)}`;
+    $('#st-theme').dataset.t = t;
+  };
+  $('#st-theme').addEventListener('click', () => setTheme(THEMES[(THEMES.indexOf($('#st-theme').dataset.t) + 1) % 3]));
+  setTheme(THEMES.includes(store('theme')) ? store('theme') : 'auto');
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { unselect(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if ((e.key === 'h' || e.key === 'H') && anyMissing) setHide(!HIDE);
+    if (e.key === 'ArrowLeft') { e.preventDefault(); go(SI - 1); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(SI + 1); }
+  });
+
+  // Legend: the designator letters of this subject, and only the status marks the page uses.
+  $('#lg-kinds').innerHTML = K.filter((k) => P.some((p) => p.kind === k.kind)).map((k) => `<dt>${esc(k.letter)}</dt><dd>${esc(k.label)}</dd>`).join('');
+  $('#lg-status').innerHTML = ['built', 'in-progress', 'planned', 'outlook', 'removed'].filter((s) => P.some((p) => p.status === s))
+    .map((s) => `<dt><span class="sw st-${s}"></span></dt><dd>${esc(w('st_' + s))}${s === 'built' || w('tag_' + s).toLowerCase() === w('st_' + s).toLowerCase() ? '' : ' · ' + esc(w('tag_' + s))}</dd>`).join('');
+
+  // Parts list: the same facts as the drawing, as a table. Each row has a real button.
+  $('#bom-body').innerHTML = P.map((p) => `<tr data-id="${p.id}"><td class="r"><button type="button" aria-label="${esc(p.ref + ', ' + p.name)}">${esc(p.ref)}</button></td><td>${esc(p.name)}</td><td class="m">${esc(p.kind)}</td><td class="m">${esc(areaById.get(p.area).name)}</td><td><span class="stt st-${p.status}">${esc(w('st_' + p.status))}</span></td><td class="m">${esc(p.source)}</td></tr>`).join('');
+  $('#bom-body').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) select(b.closest('tr').dataset.id, b); });
+
+  // Title block and notes: every count is computed from the tables, never typed.
+  const nExist = P.filter(exists).length, missing = P.filter((p) => !exists(p) && p.status !== 'removed'), assumed = P.filter((p) => p.assumed);
+  $('#tb-parts').textContent = anyMissing ? `${nExist} ${w('count_exist')} \u00b7 ${missing.length} ${w('count_planned')}` : String(P.length);
+  $('#note-n').textContent = `${P.length} / ${L.length} / ${S.length}`;
+  $('#note-missing').innerHTML = missing.map((p) => `<li>${goBtn(p)} · ${esc(w('st_' + p.status))}<br><span class="src">${esc(p.source)}</span></li>`).join('') || `<li>${esc(w('none'))}</li>`;
+  $('#note-assumed').innerHTML = assumed.map((p) => `<li>${goBtn(p)}: ${rich(p.assumed)}</li>`).join('') || `<li>${esc(w('none'))}</li>`;
+  document.querySelector('.notes').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) select(b.dataset.id, b); });
+
+  let rz = 0, lastW = 0;
+  new ResizeObserver(() => {
+    const cw = Math.floor(svgBox.clientWidth);
+    if (cw === lastW) return;
+    lastW = cw; clearTimeout(rz); rz = setTimeout(render, 80);
+  }).observe(svgBox);
+  play(false);
+  lastW = Math.floor(svgBox.clientWidth);
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+id	name	short	owned
+front	Storefront	FRONT	yes
+orders	Orders	ORDERS	yes
+outside	Outside services	OUTSIDE	no
+warehouse	Warehouse	WAREHOUSE	yes
