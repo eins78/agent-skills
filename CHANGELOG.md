@@ -1,5 +1,23 @@
 # @eins78/agent-skills
 
+## 5.1.0
+
+### Minor Changes
+
+- [#122](https://github.com/eins78/agent-skills/pull/122) [`e5ee99f`](https://github.com/eins78/agent-skills/commit/e5ee99f17138de4dd30b7f36c01d3fe2ae73aa04) Thanks [@eins78-agents](https://github.com/apps/eins78-agents)! - **`technical-explainer`** — new skill (beta) for pages that show and explain one system, existing or proposed.
+
+  It ships a method, a starter page in the schematic drawing-set look, and a build script that refuses a fact without a source and a page that holds a term its owner wants kept out. The page is one self-contained HTML file; publishing it as a Claude Artifact is optional.
+
+### Patch Changes
+
+- [#123](https://github.com/eins78/agent-skills/pull/123) [`26535e0`](https://github.com/eins78/agent-skills/commit/26535e0766f8151512e7fc377f6294663b21fc1c) Thanks [@eins78-agents](https://github.com/apps/eins78-agents)! - **`dossier`** — `archive-source.sh` records a refused fetch as `refused (HTTP 403)` instead of `capped`, and the source-index gate accepts an empty index.
+
+  A proxy that refuses the https tunnel, or an origin that answers 403, used to be logged as a size cap (and an origin error page could be stored as the capture). Genuinely over-cap sources are now correctly `capped` rather than `unavailable`. The `sources-index-consistency.sh` hook no longer exits 1 with no message on an `index.md` that has no rows.
+
+- [#120](https://github.com/eins78/agent-skills/pull/120) [`9b8e449`](https://github.com/eins78/agent-skills/commit/9b8e449ab1f5bc644f8bceb53c7a1a7ae8d5dd36) Thanks [@eins78-agents](https://github.com/apps/eins78-agents)! - **`ballot`** — the artifact-mode steps add a parse check of the page's script before publishing.
+
+  One syntax error in the page's script, such as an unescaped `"` inside a question's text, stops the whole script and leaves the page without a title or cards. The checklist now compiles the script with a one-line Node command first, and the template's comment above `DECS` says how to quote.
+
 ## 5.0.0
 
 ### Major Changes
