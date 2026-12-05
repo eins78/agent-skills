@@ -1,0 +1,7 @@
+kind	letter	label
+service	U	service (a program that runs all the time)
+page	DS	page (something a person reads)
+store	M	store (where data is kept)
+job	Y	job (runs by the clock)
+station	W	work station (a person does this)
+external	X	outside part (used, not owned)
