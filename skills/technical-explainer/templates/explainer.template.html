@@ -6,8 +6,8 @@
 <link rel="icon" href="data:,"><!-- no request for a favicon: the page loads nothing but itself -->
 <title>Mail-order shop</title>
 <style>
-/* A drawing set: a title block, an index of the sheets, one sheet per question a reader brings (each a
-   drawing with a state per step and a card that tells the step in words), and the notes sheet last.
+/* A drawing set: a title block, an index of the sheets, one sheet for each question a reader has (each a
+   drawing with one state per step, and a card that describes the step in words), and the notes sheet last.
    The sheets come from data/sheets.tsv. Light is datasheet paper with blue ink; dark is a blueprint.
    Every colour is a token, because the two surfaces need different values. Nothing here loads from another host. */
 :root {
@@ -103,7 +103,7 @@ h2 { font: 600 30px/1 var(--f-display); font-stretch: condensed; letter-spacing:
 .tog[aria-pressed="true"] { border-color: var(--accent); }
 .tog kbd { font: 400 11px var(--f-mono); color: var(--ink2); border: 1px solid var(--line); padding: 0 4px; }
 /* The stage: the step card beside the drawing on a wide screen, above it on a narrow one.
-   The card tells the step in words and names its parts, so it reads without the drawing. */
+   The card describes the step in words and names its parts, so it makes sense without the drawing. */
 .stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "cap" "fig"; border-top: 1px solid var(--rule); }
 .stage > .cap { grid-area: cap; }
 .stage > .fig { grid-area: fig; min-width: 0; }
@@ -212,7 +212,7 @@ svg .chip .sk2 { stroke: var(--ink); stroke-width: 1.2; visibility: hidden; }
 svg .chip.later { opacity: .12; }
 svg .chip.gone { opacity: .5; }
 svg .chip.gone .sk2 { visibility: visible; }
-/* A part removed since looks as it was while it existed. */
+/* A part whose status is removed is drawn as it looked while it still existed. */
 svg .chip.was .b { fill: var(--chip); stroke: var(--ink); stroke-width: 1; stroke-dasharray: none; }
 svg .chip.was .nm, svg .chip.was .rf { fill: var(--ink); }
 svg .chip.was .tg, svg .chip.was .sk { visibility: hidden; }
@@ -246,7 +246,7 @@ tr.sel td.r button { border-color: var(--accent); }
   max-height: min(70vh, 560px); overflow: auto; background: var(--sheet); border: 1.5px solid var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, .22);
   padding: 14px 16px 16px; z-index: 10; }
 .card[hidden] { display: none; }
-/* Where the step card has the right-hand column, the part card opens at the left, so the step stays readable. */
+/* Where the step card has the right-hand column, the part card opens on the left, so the step stays readable. */
 @media (min-width: 1120px) { .card { right: auto; left: max(20px, calc((100vw - 1240px) / 2 + 24px)); } }
 .card-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .card-h .r { font: 500 12px var(--f-mono); color: var(--ink2); letter-spacing: .06em; }
@@ -320,7 +320,7 @@ svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 
   <noscript><p>This page draws its sheets with a script. Without scripts, read the tables in the page source: they hold every fact the page shows.</p></noscript>
 
-  <!-- One section per row of sheets.tsv, made from the two templates below. -->
+  <!-- The script makes one section per row of sheets.tsv from the two templates below. -->
   <div id="sheets" style="display: contents"></div>
 </div>
 
@@ -380,7 +380,7 @@ svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
   </section>
 </template>
 
-<!-- The notes sheet closes the page. -->
+<!-- The notes sheet comes last on the page. -->
 <template id="t-notes">
   <section class="sheet">
     <div class="sheet-h">
@@ -426,9 +426,9 @@ sheet_word	Sheet
 step_word	Step
 index	Sheets
 step_parts	In this step
-all_parts	every part of this sheet
-arrived	came at this date
-left	left at this date
+all_parts	every part on this sheet
+arrived	new at this date
+left	retired at this date
 prev	Previous step
 next	Next step
 play	Play the steps
@@ -444,7 +444,7 @@ count_planned	not built yet
 count_present	parts at this date
 count_new	new at this date
 caption	How to read the drawing: a box is an area of the shop, with a zone reference from the frame (A1, B2). A block is one part; the letter of its designator is its kind and the number counts the parts of that kind. An arrow joins two areas that are neighbours on the sheet and carries the labels of the messages between them. A flag at the foot of a box names an area that is not a neighbour. A hatched box is an area the shop uses but does not own. A label in [brackets] belongs to a link that does not exist today: it is planned, or it was removed.
-caption_time	How to read the timeline: the ruler runs from the first date to the last on one scale, with a tick for each year, or for each month when the history spans less than two years; each numbered mark is a step. The drawing under it holds the parts that existed at the date of the step. A block with a thick outline came at that date, a faint block came later, and a block that is struck through had left. Boxes, wires and flags read as on the other drawings.
+caption_time	How to read the timeline: the ruler runs from the first date to the last on one scale, with a tick for each year, or for each month when the history spans less than two years. Each numbered mark is a step. The drawing below the ruler shows the parts that existed at the date of the step. A block with a thick outline is new at that date, a faint block comes later, and a struck-through block has been retired. Boxes, wires and flags mean the same as on the other drawings.
 legend_designators	Designators
 legend_status	Status of a part
 legend_lines	Lines
@@ -483,10 +483,10 @@ none	None.
 </script>
 <script type="text/tab-separated-values" id="tsv-sheets">
 id	title	lead	group	kind
-parts	What the shop is made of	Each block is one part of the shop, in the area where it does its job. Press the arrow buttons, tap a step number or use the arrow keys to go through the areas one at a time; the card beside the drawing tells each step in words. Tap a part to read what it does, what it talks to and where that fact comes from.		schematic
-order	One order, from basket to parcel	The parts that handle one order, in the order in which the order reaches them. A lit block acts at this step; the card names it and says what it does.		schematic
-growth	How the shop grew	The shop was not built at once. The ruler shows the dates on one scale. At each step the drawing holds the parts that existed at that date: the parts that came then have a thick outline, and a part that had left is struck through.		timeline
-runs	Where each part runs	The same parts again, grouped by the place where they run instead of by their job. This is the view for whoever keeps the machines going.	runs	schematic
+parts	What the shop is made of	Each block is one part of the shop, placed in the area where it does its job. Press the arrow buttons, tap a step number or use the arrow keys to go through the areas one at a time; the card beside the drawing describes each step in words. Tap a part to read what it does, what it talks to and where that fact comes from.		schematic
+order	One order, from basket to parcel	The parts that handle one order, in the sequence the order reaches them. A lit block does its work in this step, and the card names it and says what it does.		schematic
+growth	How the shop grew	The shop was not built all at once. The ruler shows the dates on one scale. At each step the drawing shows the parts that existed at that date: parts that were new then have a thick outline, and a part that has been retired is struck through.		timeline
+runs	Where each part runs	The same parts again, grouped by where they run instead of by what they do. This is the view for whoever keeps the machines going.	runs	schematic
 notes	Notes	What this page is made from, which parts are only planned, what was assumed and what was left out. Read this before you rely on a detail.		notes
 </script>
 <script type="text/tab-separated-values" id="tsv-areas">
@@ -548,10 +548,10 @@ paper-form	order-service	posted order	docs/history.md:31
 <script type="text/tab-separated-values" id="tsv-steps">
 sheet	n	title	text	parts	when	source
 parts	1	The whole shop	Every part of the shop on one sheet, and the lines between its areas. Parts with a dashed outline are planned and do not exist yet. Step forward to go through the areas one at a time.	*		docs/overview.md:1
-parts	2	The storefront	What the customer sees and uses: the catalogue pages and the basket with its checkout. The paper order form came first and is withdrawn; the parcel tracking page is planned.	catalogue basket tracking-page paper-form		docs/overview.md:8
-parts	3	Orders	The middle of the shop. The order service is the only part that writes orders: it keeps them in the order database, reserves the goods in the stock ledger and asks the mail sender to write to the customer. A returns desk is planned.	order-service order-store stock-ledger mailer returns-desk		docs/overview.md:15; shop/orders/service.py:40
-parts	4	The warehouse	Where the goods leave the shelf. A job prints the pick list, a person packs at the bench, and a sync that brings the weekly hand count into the stock ledger is half done.	pick-list packing stock-sync		docs/warehouse.md:1
-parts	5	Outside services	Two services that the shop uses and does not own: the payment provider and the parcel carrier. They are hatched on every sheet.	payment carrier		docs/overview.md:22
+parts	2	The storefront	What the customer sees and uses: the catalogue pages and the basket with its checkout. The paper order form came first and has been withdrawn; the parcel tracking page is planned.	catalogue basket tracking-page paper-form		docs/overview.md:8
+parts	3	Orders	The centre of the shop. The order service is the only part that writes orders: it keeps them in the order database, reserves the goods in the stock ledger and asks the mail sender to write to the customer. A returns desk is planned.	order-service order-store stock-ledger mailer returns-desk		docs/overview.md:15; shop/orders/service.py:40
+parts	4	The warehouse	Where the goods leave the shelves. A job prints the pick list, a person packs the orders at the bench, and the sync that brings the weekly hand count into the stock ledger is half done.	pick-list packing stock-sync		docs/warehouse.md:1
+parts	5	Outside services	Two services that the shop uses but does not own: the payment provider and the parcel carrier. They are hatched on every sheet.	payment carrier		docs/overview.md:22
 order	1	A customer fills the basket	The customer picks goods on the catalogue pages. The basket asks the stock ledger if each item is on the shelf before it lets the customer go on to pay.	catalogue basket stock-ledger		shop/basket/checkout.py:88
 order	2	The customer pays	The basket sends the customer to the payment provider. The shop does not see the card. When the money is taken, the provider sends a paid notice to the order service.	basket payment order-service		shop/basket/pay.py:23
 order	3	The order is recorded	The order service does three things together: it reserves the items in the stock ledger, saves the order, and asks the mail sender for the confirmation.	order-service stock-ledger order-store mailer		shop/orders/service.py:40
@@ -559,12 +559,12 @@ order	4	Pick and pack	The pick-list job prints the open orders, sorted by shelf.
 order	5	The parcel leaves	The carrier collects the parcel, and the mail sender sends the dispatch note. Today the customer follows the parcel on the carrier's site. The planned tracking page will show it in the shop.	packing carrier order-service mailer tracking-page		docs/warehouse.md:40; plans/tracking-page.md@r3
 growth	1	Orders by post	The shop starts with a printed order form. Staff type each posted order into the order database, pack it at the bench and hand the parcel to the carrier.	paper-form order-store packing carrier	2019-03	docs/history.md:5
 growth	2	The checkout opens	The catalogue goes online with a basket and a checkout. The payment provider takes the money, and the order service, the stock ledger and the mail sender take over the typing and the letters.	catalogue basket payment order-service stock-ledger mailer	2021-05	docs/history.md:12
-growth	3	The paper form is withdrawn	After a year of the checkout the printed form is withdrawn. Orders on old forms that still arrive are typed in by hand.	-paper-form	2022-06	docs/history.md:31
-growth	4	Pick lists by the clock	A job now prints the pick list of the open orders, sorted by shelf, instead of a person writing it.	pick-list	2024-02	docs/history.md:40
-growth	5	The stock count sync starts	Work starts on the weekly import of the hand count; one of the three shelf rows is done. The tracking page and the returns desk are planned and have no date yet, so they are not on this sheet.	stock-sync	2026-11	docs/history.md:52; plans/stock-count.md@r1
-runs	1	Three places	The same parts, grouped by where they run: on the shop's own server, in the warehouse, and at the two outside services. The paper order form was printed and ran nowhere, so it is not drawn here.	*		docs/hosting.md:1
-runs	2	The shop server	One rented server runs every program and store of the shop. The catalogue pages are files that it sends to the customer's browser. The two planned parts will run here too.	catalogue basket tracking-page order-service order-store stock-ledger mailer returns-desk		docs/hosting.md:4
-runs	3	The warehouse	The pick-list job and the stock count sync run on the computer in the warehouse office. Packing is done by a person at the bench.	pick-list packing stock-sync		docs/hosting.md:12; docs/warehouse.md:14
+growth	3	The paper form is withdrawn	When the checkout has run for a year, the printed form is withdrawn. Orders on old forms that still arrive are typed in by hand.	-paper-form	2022-06	docs/history.md:31
+growth	4	Pick lists by the clock	A job now prints the pick list for the open orders, sorted by shelf. Before that, a person wrote it.	pick-list	2024-02	docs/history.md:40
+growth	5	The stock count sync starts	Work starts on the weekly import of the hand count, and one of the three shelf rows is done. The tracking page and the returns desk are planned but have no date yet, so they are not on this sheet.	stock-sync	2026-11	docs/history.md:52; plans/stock-count.md@r1
+runs	1	Three places	The same parts, grouped by where they run: on the shop's own server, in the warehouse, and at the two outside services. The paper order form was printed and did not run anywhere, so it is not drawn here.	*		docs/hosting.md:1
+runs	2	The shop server	One rented server runs all of the shop's programs and stores. The catalogue pages are files that it sends to the customer's browser. The two planned parts will run here too.	catalogue basket tracking-page order-service order-store stock-ledger mailer returns-desk		docs/hosting.md:4
+runs	3	The warehouse	The pick-list job and the stock count sync run on the computer in the warehouse office. A person does the packing at the bench.	pick-list packing stock-sync		docs/hosting.md:12; docs/warehouse.md:14
 runs	4	Outside	The payment provider and the carrier run on their own systems. The shop reaches them over the internet.	payment carrier		docs/hosting.md:20
 </script>
 
@@ -573,7 +573,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
   'use strict';
   const $ = (s, root) => (root || document).querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  // A table that the page does not carry (sheets.tsv on a page made before it existed) reads as null.
+  // A table the page does not have (sheets.tsv, on a page made before that table existed) is read as null.
   const tsv = (id) => {
     const el = document.getElementById('tsv-' + id);
     if (!el) return null;
@@ -584,7 +584,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
   const WORDS = new Map(tsv('page').map((r) => [r.key, r.value]));
   const w = (key) => (WORDS.has(key) ? WORDS.get(key) : '[' + key + ']');
   const A = tsv('areas'), K = tsv('kinds'), P = tsv('parts'), L = tsv('links'), S = tsv('steps');
-  // The sheets, in page order. Without sheets.tsv the page has one schematic sheet and the notes, as before.
+  // The sheets, in page order. Without sheets.tsv the page has one schematic sheet and the notes, as it did before.
   const SHEETS = tsv('sheets');
   const SH = SHEETS || [
     { id: 'drawing', kind: 'schematic', title: WORDS.get('sheet1_title') || '', lead: WORDS.get('sheet1_lead') || '' },
@@ -635,15 +635,15 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
   const partBtn = (p, cls) => `<button type="button" data-id="${p.id}"${cls ? ` class="${cls}"` : ''}><b>${esc(p.ref)}</b><span>${esc(p.name)}</span></button>`;
 
   /**
-   * One drawing sheet: a schematic stepped through a flow, a grouping or a list of areas, or a timeline.
-   * Each has its own steps, layout and controls; the selected part, the hide switch and the theme are the page's.
+   * One drawing sheet: a schematic that steps through a flow, a grouping or a list of areas, or a timeline.
+   * Each sheet has its own steps, layout and controls; the selected part, the hide switch and the theme belong to the whole page.
    */
   function makeDrawing(sh, sec, steps, first) {
     const timeline = sh.kind === 'timeline';
     // The column of parts.tsv that places each part in an area on this sheet.
     const col = sh.group || 'area';
     const areaOf = (p) => p[col];
-    // A step names the parts in focus, or * for all. On a timeline it names the parts that came at its date, and -id for one that left.
+    // A step names the parts in focus, or * for all. On a timeline it names the parts that arrive at its date, and -id for each one that leaves.
     const arrive = [], leave = [];
     let all = false;
     steps.forEach((s) => {
@@ -653,10 +653,10 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
       arrive.push(a); leave.push(l);
     });
     const named = new Set(arrive.flatMap((a) => [...a]));
-    // The sheet draws the parts its steps name (every part with a place here, when a step says *), in the areas that hold them.
+    // The sheet draws the parts that its steps name (or, when a step says *, every part with a place on this sheet), in the areas that hold them.
     const SP = P.filter((p) => areaOf(p) && (all || named.has(p.id)));
     const SA = A.filter((a) => SP.some((p) => areaOf(p) === a.id));
-    // On a timeline, a part is there from the step it came at until the step it left.
+    // On a timeline, a part is present from the step where it arrives until the step where it leaves.
     const present = [], leftBy = [];
     steps.forEach((_, si) => {
       const here = new Set(si ? present[si - 1] : []), gone = new Set(si ? leftBy[si - 1] : []);
@@ -840,7 +840,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
       return s + '</svg>';
     }
 
-    // Draws the whole sheet for the current width and the hide switch. Steps only change classes, wires and flags.
+    // Draws the whole sheet for the current width and the state of the hide switch. Changing the step only updates classes, wires and flags.
     function render() {
       PAIRS = steps.map((_, si) => pairsAt(si));
       const W = Math.max(288, Math.floor(svgBox.clientWidth));
@@ -888,7 +888,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
       apply(d.SI);
     }
 
-    // One selection of a step moves everything on this sheet: the drawing, the card, the counters and the parts list.
+    // Selecting a step updates everything on this sheet together: the drawing, the card, the counters and the parts list.
     function apply(si) {
       d.SI = si;
       const st = steps[si], sv = d.svg, G = GEO;
@@ -912,7 +912,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
       $('.cap-t', sec).textContent = st.title;
       $('.cap-p', sec).innerHTML = rich(st.text);
       $('.cap-s', sec).textContent = `${w('source_word')}: ${st.source}`;
-      // The card names the parts of the step, so it reads without the drawing.
+      // The card names the parts of the step, so it makes sense without the drawing.
       let list = '';
       if (timeline) {
         const came = shown.filter((p) => arrive[si].has(p.id)), left = shown.filter((p) => leave[si].has(p.id));
@@ -933,7 +933,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
       markSel();
     }
 
-    // Step controls: buttons, direct choice, the arrow keys (on the sheet the reader is at), and play, which is also pause.
+    // Step controls: buttons, direct choice, the arrow keys (on the reader's current sheet), and play, which also pauses.
     $('.ticks', sec).innerHTML = steps.map((s, i) => `<li><button type="button" data-si="${i}" aria-label="${esc(w('step_word') + ' ' + s.n + (timeline ? ', ' + s.when : '') + ': ' + s.title)}">${esc(s.n)}</button></li>`).join('');
     $('.ticks', sec).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(d, +b.dataset.si); });
     $('.prev', sec).addEventListener('click', () => go(d, d.SI - 1));
@@ -941,7 +941,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
     $('.play', sec).addEventListener('click', () => play(d, !d.playT));
     rulerBox.addEventListener('click', (e) => { const g = e.target.closest('.rm'); if (g) go(d, +g.dataset.si); });
     $('.cap-list', sec).addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) select(b.dataset.id, b); });
-    // A timeline counts what was there at the date and what came; the planned counter belongs to the other drawings.
+    // A timeline counts the parts present at the date and the parts that are new then; the planned counter is only for the other drawings.
     if (timeline) $('.n3', sec).remove();
     $('figcaption', sec).innerHTML = rich(timeline ? w('caption_time') : w('caption'));
 
@@ -950,7 +950,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
     $('.lg-status', sec).innerHTML = ['built', 'in-progress', 'planned', 'outlook', 'removed'].filter((s) => SP.some((p) => p.status === s))
       .map((s) => `<dt><span class="sw st-${s}"></span></dt><dd>${esc(w('st_' + s))}${s === 'built' || w('tag_' + s).toLowerCase() === w('st_' + s).toLowerCase() ? '' : ' · ' + esc(w('tag_' + s))}</dd>`).join('');
 
-    // Parts list: the same facts as the drawing, as a table. Each row has a real button. Open on the first drawing sheet.
+    // Parts list: the same facts as the drawing, as a table. Each row has a real button. It starts open on the first drawing sheet.
     $('.bom', sec).open = first;
     $('.bom tbody', sec).innerHTML = SP.map((p) => `<tr data-id="${p.id}"><td class="r"><button type="button" aria-label="${esc(p.ref + ', ' + p.name)}">${esc(p.ref)}</button></td><td>${esc(p.name)}</td><td class="m">${esc(p.kind)}</td><td class="m">${esc(areaById.get(areaOf(p)).name)}</td><td><span class="stt st-${p.status}">${esc(w('st_' + p.status))}</span></td><td class="m">${esc(p.source)}</td></tr>`).join('');
     $('.bom tbody', sec).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) select(b.closest('tr').dataset.id, b); });
@@ -984,9 +984,9 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
   document.querySelectorAll('[data-w]').forEach((el) => { el.innerHTML = rich(w(el.dataset.w)); });
   document.querySelectorAll('[data-w-aria]').forEach((el) => { el.setAttribute('aria-label', w(el.dataset.wAria)); });
   SH.forEach((sh) => { if (sh.kind !== 'notes') DRAW.push(makeDrawing(sh, $('#sheet-' + sh.id), S.filter((s) => sheetOf(s) === sh.id), !DRAW.length)); });
-  // A concept colour per owned area, the same on every sheet and wherever the area is named. Two areas on one sheet
-  // never share a colour (up to five owned areas a sheet); otherwise the colour used least so far is taken, so an
-  // area that only a grouping sheet shows does not use up the colours of the others.
+  // Each owned area has one concept colour, the same on every sheet and wherever the area is named. An area takes the
+  // least-used colour that no other area on its sheets has, so two areas on one sheet never share a colour (up to
+  // five owned areas per sheet), and an area shown only on a grouping sheet does not use up the colours of the others.
   const used = {};
   A.forEach((a) => {
     if (a.owned !== 'yes') { a.col = '--c-out'; return; }
@@ -998,7 +998,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
   $('#idx').innerHTML = SH.map((sh, i) => `<li><a href="#sheet-${sh.id}"><b>${i + 1}</b>${esc(sh.title.replace(/`/g, ''))}</a></li>`).join('');
   document.querySelectorAll('#st-hide, .cap-n .pl, .lg-pl').forEach((el) => { el.hidden = !anyMissing; });
 
-  // One selection of a part marks it on every sheet and in every list, and opens its card.
+  // Selecting a part marks it on every sheet and in every list, and opens its card.
   function markSel() {
     const rel = new Set();
     for (const l of L) { if (l.from === SEL) rel.add(l.to); if (l.to === SEL) rel.add(l.from); }
@@ -1023,7 +1023,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
     if (!SEL) return;
     const id = SEL;
     SEL = null; $('#card').hidden = true; markSel();
-    // Focus goes back to where the reader was: the opener, or the part's block on the sheet the reader is at.
+    // Focus goes back to where the reader was: the opener, or the part's block on the reader's current sheet.
     const here = active();
     const back = OPENER && document.contains(OPENER) && !OPENER.closest('[hidden]') ? OPENER : (here && here.svg && here.svg.querySelector(`.chip[data-id="${id}"]`)) || document.querySelector(`.chip[data-id="${id}"]`);
     OPENER = null;
@@ -1052,7 +1052,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
   }
   const goBtn = (p) => `<button type="button" data-id="${p.id}">${esc(p.ref + ' ' + p.name)}</button>`;
 
-  // The arrow keys step the sheet that holds the focus, or else the drawing sheet that fills most of the window.
+  // The arrow keys step through the sheet that has focus or, failing that, the drawing sheet that fills most of the window.
   function active() {
     const s = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.sheet') : null;
     const hit = s && DRAW.find((d) => d.sec === s);

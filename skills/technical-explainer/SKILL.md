@@ -33,30 +33,31 @@ If the main heading is a question to decide, or the page has options with a reco
 
 ## 1. Frame it before the first line
 
-State the subject, the two readers (one needs the gist, one must judge the details) and the one job of the page. Then, before any research, list the questions a reader brings to this system. Copy this list into your notes and fill it in:
+State the subject, the two readers (one needs the gist, one must judge the details) and the one job of the page. Then, before any research, list the questions a reader has about this system. Copy this list into your notes and fill it in:
 
 ```
-- [ ] What is it made of?                               → schematic, a step per area
-- [ ] How does one request, order or change move?       → schematic, a step per moment
-- [ ] How did it grow?                                  → timeline, a step per dated change
+- [ ] What is it made of?                               → schematic, one step per area
+- [ ] How does one request, order or change move?       → schematic, one step per moment
+- [ ] How did it grow?                                  → timeline, one step per dated change
 - [ ] Where does it run, or who acts on which part?     → schematic grouped by another column,
-                                                          or a step per station when who acts
-                                                          changes with the moment, not the part
-- [ ] What is planned, and in which order?              → schematic, a step per delivery
+                                                          or one step per station when the same
+                                                          part is handled by different actors
+                                                          at different moments
+- [ ] What is planned, and in which order?              → schematic, one step per delivery
 - [ ] (a question this subject adds)
 ```
 
-A question gets its own sheet when the research finds enough facts for it: three steps or more, each with a source. Each sheet has its own lead paragraph and its own steps. The notes sheet closes the set.
+A question gets its own sheet when the research finds enough facts to answer it: at least three steps, each with a source. Each sheet has its own lead paragraph and its own steps. The notes sheet comes last.
 
-The form is a drawing set with sheets. A long essay is not the form for an explainer. The skill's author, after the essay pages made before this skill: "all essay forms authored so far did not really click for me", and "with several sheets and inline prose cards […] it much more understanble anyhow."
+An explainer is a drawing set with sheets, not a long essay. Looking back on the essay pages made before this skill, its author wrote: "all essay forms authored so far did not really click for me", and "with several sheets and inline prose cards […] it much more understanble anyhow."
 
 Then state these defaults and go on. Ask the owner only what changes the page, and ask while the research runs.
 
 | Decision | Default | Change it when |
 |---|---|---|
-| Sheets | One sheet per question from the list above, in the reader's order, each with a lead paragraph; then the notes | The reader brings only one question: one drawing sheet and the notes |
-| Stepping axis | Each sheet's own, from its question. For "how does it work, step by step": one request or one piece of work through the system; a workflow is a stepped drawing | Never one axis for the whole page: a second question is a second sheet |
-| Scope | The system in full; neighbours it uses but does not own as one hatched area | The system has more than about 40 parts: also one sheet per subsystem, after an overview sheet |
+| Sheets | One sheet for each question from the list above, in the order a reader would ask them, each with a lead paragraph; then the notes | The reader has only one question: one drawing sheet and the notes |
+| Stepping axis | Each sheet has its own, set by its question. For "how does it work, step by step": one request or one piece of work moving through the system; a workflow is a stepped drawing | Never one axis for the whole page: a second question gets a second sheet |
+| Scope | The system in full; neighbours it uses but does not own as one hatched area | The system has more than about 40 parts: also add one sheet per subsystem, after an overview sheet |
 | Two readers | One page: `what` for the gist, `detail` for the judge, both in the card | The two need different sheets: add a reader switch (`${CLAUDE_SKILL_DIR}/references/drawing-set.md`), never two pages |
 | Language | The language of the readers, set as `lang` in `page.tsv`; names from the system's code stay as they are | The owner names another one. Ask when the readers and the system's documents differ in language |
 | Parts that do not exist | Drawn, marked, with a switch that hides them | Never hidden by default: absence is information |
@@ -81,12 +82,12 @@ Copy `${CLAUDE_SKILL_DIR}/templates/` to the place of the new page: the starter 
 - **A document proves what the document says.** The system's own documents are a source. For how the system behaves, read the code or the configuration too; a behaviour you read only in a document is stated as such in `assumed`.
 - **When two sources disagree, cite both** and state the disagreement in the `assumed` column of the part it concerns. Do not pick one in silence.
 - **A table takes extra columns** for a second dimension of the subject (an owner, an origin), anywhere before its last column. The build holds them to the boundary; the page shows them only after you adapt its script.
-- **Every part is in a step** of some sheet, or a step names `*`. A sheet draws the parts its steps name, so a part in no step is on no drawing; the `reach` check refuses it.
-- **A timeline step names what came at its date**, and `-id` for a part that left. Its `when` is read like any fact: from a commit, a tag or a changelog line, which is the step's source.
+- **Every part is in a step** on some sheet, or a step names `*`. A sheet draws the parts its steps name, so a part that is not in any step is not drawn anywhere; the `reach` check rejects it.
+- **A timeline step names the parts that arrived at its date**, and `-id` for each part that left. Read its `when` like any other fact, from a commit, a tag or a changelog line, and cite that as the step's source.
 - **The tables are tab-separated.** An edit can turn a tab into spaces or drop a trailing one; the `fields` check catches it.
 - **`what` is one plain sentence** for the reader who needs the gist. `detail` is for the reader who must judge.
 - **What you could not read is an assumption.** It goes into the `assumed` column of the part, in words, and the page lists every assumption in its closing part. The build rejects a source cell that says "inferred", "probably" or "?".
-- **Counts are computed.** The page counts its parts and numbers its sheets. Never type a count, a date or a price that you did not read, also not in the kicker or a lead; a number nobody measured is an estimate, and the text says on what it rests. Name a sheet by its title: the build refuses "Sheet 2" in a cell.
+- **Counts are computed.** The page counts its parts and numbers its sheets. Never type a count, a date or a price that you did not read, also not in the kicker or a lead; a number nobody measured is an estimate, and the text says on what it rests. Refer to a sheet by its title: the build rejects "Sheet 2" in a cell.
 
 **When the system is proposed**, the method is the same and four things change:
 
@@ -107,20 +108,20 @@ node ${CLAUDE_SKILL_DIR}/scripts/build.mjs <dir> --check                   # che
 node ${CLAUDE_SKILL_DIR}/scripts/build.mjs <dir> --verify-sources <repo>   # also prove every cited path, line and commit exists
 ```
 
-The build needs [Node.js](https://nodejs.org/) 22 or newer and nothing else. It checks the tables (21 checks; `--list-checks` names them), searches every cell and the page for the terms in `boundary.txt`, and only then writes the page's data blocks. A failing build changes nothing. Its first line names each sheet with its kind and its number of steps.
+The build needs [Node.js](https://nodejs.org/) 22 or newer and nothing else. It checks the tables (21 checks; `--list-checks` names them), searches every cell and the page for the terms in `boundary.txt`, and only then writes the page's data blocks. A failing build changes nothing. Its first line lists each sheet with its kind and number of steps.
 
 - **Never edit the data blocks in the page by hand.** Change the table, run the build.
 - **Run `--verify-sources` whenever the sources are paths in a repository you have.** Without it the build proves only that a source is stated, not that it exists. Read its last line: it counts what it could not check (links, sources in words, revision labels that git does not know).
 - **Paths and lines are checked in the working tree.** Check the repository out at the commit that `NOTES.md` names before you verify, or the lines have moved.
-- **Adapt the starter page to the task**: its sheets (rows of `sheets.tsv`; another schematic or timeline needs no change to `build.mjs`), its step axes, its legend, its words. The schematic look (paper and blueprint surfaces, the three typefaces, designators, the status marks) is part of this skill; every explainer starts from it. Details: `${CLAUDE_SKILL_DIR}/references/drawing-set.md`. The page rules it already follows: `${CLAUDE_SKILL_DIR}/references/page-rules.md`.
-- **Write `NOTES.md` beside the page**: purpose and readers; the reader's questions and the sheet that answers each, or why a question has none; what was left out; each source repository with the commit it was read at; how to rebuild; every number and date that will go stale, and where it comes from.
+- **Adapt the starter page to the task**: its sheets (rows of `sheets.tsv`; adding another schematic or timeline needs no change to `build.mjs`), its step axes, its legend, its words. The schematic look (paper and blueprint surfaces, the three typefaces, designators, the status marks) is part of this skill; every explainer starts from it. Details: `${CLAUDE_SKILL_DIR}/references/drawing-set.md`. The page rules it already follows: `${CLAUDE_SKILL_DIR}/references/page-rules.md`.
+- **Write `NOTES.md` beside the page**: purpose and readers; the reader's questions, with the sheet that answers each one or the reason it has none; what was left out; each source repository with the commit it was read at; how to rebuild; every number and date that will go stale, and where it comes from.
 
 ## 4. The rules
 
 **Structure**
 - The head says what the system is and how the page is organised, in one lead sentence. Then the page's own facts: revision, date, counts, status, source.
 - One sheet answers one question. Every sheet opens with a plain lead paragraph that a reader outside the field understands. On an interactive sheet it also says how to operate it.
-- A step's text sits in the step card beside its drawing (above it on a phone), and the card names the parts of the step as buttons, so the card reads without the drawing.
+- A step's text sits in the step card beside its drawing (above it on a phone), and the card names the parts of the step as buttons, so the card makes sense without the drawing.
 - A drawing set has 400 to 2,500 words of prose. The rest is in the tables, one tap away. A fact that sits only in a paragraph has no source and no check.
 - The page closes with what it is made from, what does not exist yet, what was assumed, what was simplified and what was left out on purpose.
 
@@ -131,11 +132,11 @@ The build needs [Node.js](https://nodejs.org/) 22 or newer and nothing else. It 
 - Absence is drawn: planned is dashed, removed is struck through, not owned is hatched.
 
 **Interaction**
-- Stepping through states is the main interaction: previous and next buttons, direct choice, and the arrow keys, which step the sheet the reader is at.
+- Stepping through states is the main interaction: previous and next buttons, direct choice, and the arrow keys, which step through the reader's current sheet.
 - One selection drives everything on its sheet: drawing, step card, counters and parts list move together. Something is selected when the page opens.
 - Nothing works only on hover. What is selected looks selected. Everything that moves has a pause button.
 - The current step is also described in text, so the page reads without the drawing.
-- Each drawing sheet has its own sequence of steps. A second flow is a second sheet.
+- Each drawing sheet has its own sequence of steps. A second flow goes on a second sheet.
 
 **Wording**
 - Plain words, short sentences, no term you coined. One word for one thing, on the whole page.
@@ -151,7 +152,7 @@ Each item is a thing you did, with its evidence in your report. None can be answ
 
 ```
 - [ ] build.mjs exits 0 (with --verify-sources where a repository exists); the output line is in the report
-- [ ] The page was opened at 390 px width in light AND in dark, every step of every sheet: no sideways scroll of the body, no cut text
+- [ ] The page was opened at 390 px width in light AND in dark, at every step of every sheet: no sideways scroll of the body, no cut text
 - [ ] Every control was used with the keyboard only: step, open a part, close it, the hide switch (the page shows it only when a part does not exist today)
 - [ ] The browser console is empty, and the page loaded nothing from another host
 - [ ] An agent that did not write the page checked every fact against its source (brief: `${CLAUDE_SKILL_DIR}/references/review.md`)
@@ -182,8 +183,8 @@ Publish private. The file in the repository stays the source; the link is a copy
 
 | Thought | What happened |
 |---|---|
-| "One drawing with good steps covers it." | The first pages made with this skill had one drawing and the notes. The page made without it had nine sheets, and the pages it was distilled from had three to six, one per question. A reader brings several questions; one step list answers one. |
-| "This needs an essay, not a drawing." | The essay pages did not land with their reader; the sheets with prose beside the drawing did. |
+| "One drawing with good steps covers it." | The first pages made with this skill had one drawing and the notes. The page made without it had nine sheets, and the pages it was distilled from had three to six, one per question. A reader has several questions; one list of steps answers only one of them. |
+| "This needs an essay, not a drawing." | The essay pages did not work for their reader; the sheets with prose beside the drawing did. |
 | "I know this system." | The first independent fact-check of one page found 9 wrong and 21 imprecise claims. Read the source, cite the line. |
 | "The count is in the inventory file." | The file was old. A host count and a go-live date went out wrong. Compute counts; read dates from commits. |
 | "The desktop preview looked fine." | Three of four pages were wider than a phone after their first publish. Look at 390 px. |

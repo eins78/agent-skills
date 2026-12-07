@@ -4,7 +4,7 @@
 
 Teaches an agent to turn one system, existing or proposed, into a page that a reader who does not know the system can step through and trust. The skill is a method (frame, collect facts with sources, build, review) plus a working starter page and a build script that checks the fact tables before it writes them into the page.
 
-The page is a drawing set: a title block, an index, one sheet per question a reader brings (what it is made of, how one piece of work moves, how it grew, where it runs), each with its own stepped drawing and a step card beside it that tells the step in words, part cards, and a notes sheet. A request for "how does it work, step by step" is served by the same page: a workflow is a stepped drawing. A long essay is not the form; see "Why sheets" below.
+The page is a drawing set: a title block, an index, one sheet for each question a reader has (what it is made of, how one piece of work moves through it, how it grew, where it runs), part cards, and a notes sheet. Each question's sheet has its own stepped drawing, with a step card beside it that describes the step in words. A request for "how does it work, step by step" is served by the same page: a workflow is a stepped drawing. A long essay is not the right form; see "Why sheets" below.
 
 Not in scope: decision pages, research reports, experiment results, and the short explaining part inside a decision page. `SKILL.md` names these as other kinds of page and needs no other skill for them.
 
@@ -26,7 +26,7 @@ skills/technical-explainer/
 │   ├── shareable-copy.md            # boundary.txt, and making a copy to share
 │   └── page-rules.md                # layout, surfaces, type, wording, links, drawing, controls
 ├── templates/
-│   ├── explainer.template.html      # starter page: an invented mail-order shop on five sheets
+│   ├── explainer.template.html      # starter page: an invented mail-order shop, on five sheets
 │   └── data/
 │       ├── sheets.tsv                           # the sheets: id, title, lead, kind
 │       ├── parts.tsv  links.tsv  steps.tsv      # facts, a source on every row
@@ -45,7 +45,7 @@ skills/technical-explainer/
 
 `build.mjs` has 21 checks, each with an id (`node scripts/build.mjs --list-checks`). A failing build prints one line per problem as `[check] file:line: what` and does not touch the page.
 
-`sheets.tsv` is optional. A page made before it existed (skill version 1.0.0-beta.1) has no such table and no block for it; the build then checks and writes it as before. Two pages from the first test runs were rebuilt with the old build (after adding the `lang` row that version already required); the new build's `--check` then found both up to date, so it writes the same bytes. `references/drawing-set.md` says how to move such a page onto the new starter.
+`sheets.tsv` is optional. A page made before the table existed (skill version 1.0.0-beta.1) has neither the table nor a block for it, and the build checks and writes such a page as before. Two pages from the first test runs were rebuilt with the old build (after adding the `lang` row that version already required), and the new build's `--check` then found both up to date, so the new build writes the same bytes. `references/drawing-set.md` says how to move such a page onto the new starter.
 
 ## Testing
 
@@ -57,7 +57,7 @@ node skills/technical-explainer/scripts/gate-test.mjs
 
 It checks that the shipped starter passes and is up to date against its tables, that a copy with real files behind its sources passes `--verify-sources`, and that each of 66 broken copies fails with the right check id and leaves the page unchanged. It fails when `build.mjs` has a check with no breaking case.
 
-It also proves the other direction, because a gate that stops correct work gets switched off: five honest sources that look suspicious pass (a path with the word "inference", a file named `todo.md`, a link with a query string, a folder named `@scope`), and so do a source in words under `--verify-sources`, the last line of a file, a table with an extra column, and 80 source cells generated from a fixed seed, while 10 generated guesses are rejected. A mistyped option stops the run. For the sheets: a copy turned back into a page as made with 1.0.0-beta.1 (no `sheets.tsv`, one sequence of steps, a typed "Sheet 1" in its lead) builds and is then up to date; one drawing sheet needs no `sheet` column; a timeline may mix a year, a month and a day; a tag that git knows passes `--verify-sources`. Thirty timelines generated from a fixed seed pass while their dates go forward and fail `dates` once two are swapped. The generated cases are a plain seeded loop, not a property-testing library, because the scripts take no dependency.
+It also proves the other direction, because a gate that stops correct work gets switched off: five honest sources that look suspicious pass (a path with the word "inference", a file named `todo.md`, a link with a query string, a folder named `@scope`), and so do a source in words under `--verify-sources`, the last line of a file, a table with an extra column, and 80 source cells generated from a fixed seed, while 10 generated guesses are rejected. A mistyped option stops the run. For the sheets, it proves that a copy turned back into a 1.0.0-beta.1 page (no `sheets.tsv`, one sequence of steps, a typed "Sheet 1" in its lead) builds and is then up to date; that a page with one drawing sheet needs no `sheet` column; that a timeline may mix a year, a month and a day; and that a tag known to git passes `--verify-sources`. Thirty timelines generated from a fixed seed pass as long as their dates go forward, and fail `dates` once two dates are swapped. The generated cases are a plain seeded loop, not a property-testing library, because the scripts take no dependency.
 
 What else was done for version `1.0.0-beta.1`:
 
@@ -96,11 +96,11 @@ Open after the run: with 69 links, the overview step cuts most wire labels with 
 
 ## Why sheets
 
-Version 1.0.0-beta.1 split a page into sheets only above about 40 parts, and its build held one drawing: a second view meant a new table in `build.mjs`. So nobody made one. On the same subject (the public repository from "What the test runs showed", at one commit), the two pages made with it had one drawing and the notes. The page made without the skill had nine sheets, and the pages the skill was distilled from had three to six, one per question: the parts, the life of one change, the history, where it runs. The skill's author preferred the sheets to the essay form: "all essay forms authored so far did not really click for me", and "with several sheets and inline prose cards […] it much more understanble anyhow."
+Version 1.0.0-beta.1 split a page into sheets only when it had more than about 40 parts, and its build supported only one drawing: a second view needed a new table in `build.mjs`, so nobody made one. On the same subject (the public repository from "What the test runs showed", at the same commit), the two pages made with it had one drawing and the notes. The page made without the skill had nine sheets, and the pages the skill was distilled from had three to six, one per question: the parts, the life of one change, the history, where it runs. The skill's author preferred the sheets to the essay form: "all essay forms authored so far did not really click for me", and "with several sheets and inline prose cards […] it much more understanble anyhow."
 
-Version 1.0.0-beta.2 makes one sheet per reader question the default. The agent lists the questions before the research. The sheets come from `sheets.tsv`, and a step's text sits in a card beside its drawing.
+In version 1.0.0-beta.2 the default is one sheet for each of the reader's questions, and the agent lists those questions before it starts the research. The sheets come from `sheets.tsv`, and a step's text sits in a card beside its drawing.
 
-**The re-test.** An agent with only the changed skill got the same request and owner answers as the first run, and no word about sheets. It wrote seven questions down first and made five sheets: the parts (7 steps), one piece of work done by hand (9), the same work run by agents, station by station (9), a timeline of how the system grew (9 dated commits) and the notes. It gave a reason for each question without a sheet. The page has 38 parts, 53 links and 34 steps; `--verify-sources` found its 315 paths and 17 commits. In a browser (Chromium through Playwright), at 390 and 1,280 px, light and dark, no step of any sheet scrolls the body sideways, the console is empty, and nothing loads from another host.
+**The re-test.** An agent with only the changed skill got the same request and the same answers from the owner as in the first run, and nothing was said about sheets. It first wrote down seven questions, then made five sheets: the parts (7 steps), one piece of work done by hand (9), the same work run by agents, station by station (9), a timeline of how the system grew (9 dated commits) and the notes. For each question without a sheet, it gave a reason. The page has 38 parts, 53 links and 34 steps; `--verify-sources` found its 315 paths and 17 commits. In a browser (Chromium through Playwright), at 390 and 1,280 px, in light and dark, no step of any sheet makes the body scroll sideways, the console is empty, and nothing loads from another host.
 
 | On the same subject | Sheets | Words a reader sees at the first step |
 |---|---|---|
@@ -108,7 +108,7 @@ Version 1.0.0-beta.2 makes one sheet per reader question the default. The agent 
 | Skill 1.0.0-beta.1 | 2: one drawing and the notes | about 1,500 |
 | Skill 1.0.0-beta.2 | 5: four drawings with steps, and the notes | about 2,600 |
 
-What the re-test changed: the ruler gets a tick per month when the history spans less than two years (this one spans nine months); a tag counts as a source under `--verify-sources`; areas that only a grouping sheet shows no longer use up the five colours; a long area name is cut before its zone reference.
+What the re-test changed: the ruler has a tick per month when the history spans less than two years (this one spans nine months); a tag counts as a source under `--verify-sources`; areas shown only on a grouping sheet no longer use up the five colours; and a long area name is cut off before its zone reference.
 
 ## Provenance
 
@@ -125,14 +125,14 @@ The rules in `SKILL.md` are the corrections those pages needed. The rule that a 
 
 - **Only the build is a gate.** `build.mjs` cannot be passed without doing the work. The other items under "Gates before the link goes out" (the look at 390 px, the keyboard pass, the fact-check by another agent) are rules: nothing stops an agent that skips them. A render gate script is planned; it needs a browser library, which would be the skill's first dependency.
 - **`--verify-sources` proves that a source exists, not that it says what the row claims.** That is the fact-check's job. It reads the working tree, not the commit the page was made from, and it cannot check a link, a source in words or a revision label that git does not know; it prints how many of each it skipped.
-- **Two kinds of drawing.** A sheet is a schematic (stepped through a flow, a list of areas, or another grouping of the same parts) or a timeline. A sequence of calls, bars to scale or a hand-drawn figure of its own needs a new kind in the page's script and in `build.mjs`.
-- **A sheet's steps come in one order.** A reader cannot pick a flow inside one sheet; a second flow is a second sheet.
+- **Two kinds of drawing.** A sheet is either a schematic (stepped through a flow, a list of areas, or another grouping of the same parts) or a timeline. A sheet that shows a sequence of calls, bars to scale or a hand-drawn figure needs a new kind in the page's script and in `build.mjs`.
+- **A sheet's steps come in one fixed order.** A reader cannot pick a flow within a sheet; a second flow goes on a second sheet.
 - **No reader switch.** One earlier page had a switch between two readers. The starter has the two levels of the card and a description of the switch.
 - **An extra column is checked, not drawn.** A second dimension on the parts (an origin, an owner) passes the build and reaches the page's data; showing it is a change to the page's script.
 - **The boundary finds a name, not a meaning.** It matches a term in any case and with any separators. It does not find a nickname, a translation or a description that gives the name away.
 - **The exact typefaces are not embedded.** The starter names them and falls back to system faces, so that it loads nothing. Embedding them is described in `references/page-rules.md` and left to the user.
 - **The concept colours were measured for contrast, not tested for colour-blind separation.** The page never relies on colour alone.
-- **The timeline knows dates, not durations.** A part comes at a step and leaves at a step. The ruler has a tick per year, or per month for a history of less than two years; steps a few days apart are lifted onto a second row of marks.
+- **A timeline has dates, not durations.** A part arrives at one step and can leave at a later one. The ruler has a tick per year, or per month for a history of less than two years; steps a few days apart are lifted onto a second row of marks.
 - **The layout is simple.** Areas flow in table order; there is no routing of wires around boxes. Above about 40 parts the page needs one sheet per subsystem.
 - **No print styles.**
 
@@ -140,6 +140,6 @@ The rules in `SKILL.md` are the corrections those pages needed. The rule that a 
 
 - A render gate script: phone width, console, network, light and dark, as an optional script with a stated dependency.
 - The fact-check as a gate: a file with one verdict per row, tied to the row's text, that the build checks, so a row that changed after the review needs a new verdict.
-- More kinds of sheet, if the pages ask for them: a sequence of calls between parts, and bars to scale.
+- More kinds of sheet, if real pages need them: a sequence of calls between parts, and bars to scale.
 - A notes-file template.
 - Feedback from explainers built at work with earlier versions of the pattern.

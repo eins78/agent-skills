@@ -9,9 +9,9 @@
  *   node build.mjs <dir> --page <file>            name the page, if <dir> holds more than one .html file
  *   node build.mjs --list-checks                  print the id of every check
  *
- * <dir> holds the page (one .html file) and data/ with six tables and boundary.txt, and
- * optionally sheets.tsv, which lists the sheets of the page. Without sheets.tsv the page has
- * one drawing sheet and the notes, as before 1.0.0-beta.2.
+ * <dir> holds the page (one .html file) and data/ with six tables and boundary.txt, plus an
+ * optional sheets.tsv that lists the page's sheets. Without sheets.tsv the page has one
+ * drawing sheet and the notes, as it did before 1.0.0-beta.2.
  * The tables are the source of truth. The page carries a copy between
  * `<script type="text/tab-separated-values" id="tsv-<name>">` tags, replaced on every build.
  *
@@ -34,11 +34,11 @@ const CHECKS = /** @type {const} */ ({
   ids: 'an id is malformed or used twice',
   values: 'a kind, area, status or owned value is not one of the allowed values',
   refs: 'a link or a step names a part that does not exist, or a link is doubled',
-  steps: 'the steps of a sheet are not numbered 1, 2, 3 … or a step has no parts',
+  steps: 'the steps of a sheet are not numbered 1, 2, 3 …, or a step has no parts',
   reach: 'a part is in no step, so it is dimmed at every step and the parts list never shows it',
-  sheets: 'sheets.tsv is wrong: an unknown kind, no notes sheet at the end, a step on no drawing sheet, a drawing sheet with no step, or a group column that does not place a part',
-  dates: 'a step of a timeline has no date, or its dates go back',
-  'sheet-number': 'a cell names a sheet by its number, which goes stale when a sheet is added (only with sheets.tsv)',
+  sheets: 'sheets.tsv is wrong: an unknown kind, no notes sheet at the end, a step that belongs to no drawing sheet, a drawing sheet without steps, or a group that is not a column of parts.tsv or has no area for a part named in a step',
+  dates: 'a timeline step has no date, or the dates of a timeline go backwards',
+  'sheet-number': 'a cell refers to a sheet by its number, which goes out of date when a sheet is added (checked only with sheets.tsv)',
   source: 'a part, link or step has no source',
   assumed: 'a source cell admits a guess; an assumption belongs in the assumed column',
   page: 'a required key of the page table is missing or empty, or the date is not a date',
@@ -254,9 +254,9 @@ if (hasSheets) {
     if (s.group && !t.parts.head.includes(s.group)) bad('sheets', at('sheets', s), `group "${s.group}" is not a column of parts.tsv`)
   }
   const notes = t.sheets.rows.filter((s) => s.kind === 'notes')
-  if (notes.length !== 1 || t.sheets.rows.at(-1)?.kind !== 'notes') bad('sheets', 'data/sheets.tsv', 'the last sheet, and only that one, has kind notes: the notes sheet closes the page')
+  if (notes.length !== 1 || t.sheets.rows.at(-1)?.kind !== 'notes') bad('sheets', 'data/sheets.tsv', 'the last sheet, and only the last, must have kind notes: the notes sheet ends the page')
   if (!drawing.length) bad('sheets', 'data/sheets.tsv', 'no drawing sheet; add a sheet of kind schematic or timeline')
-  if (drawing.length > 1 && !t.steps.head.includes('sheet')) bad('sheets', 'data/steps.tsv:1', 'more than one sheet takes steps; add a column sheet before source that names the sheet of each step')
+  if (drawing.length > 1 && !t.steps.head.includes('sheet')) bad('sheets', 'data/steps.tsv:1', 'there is more than one drawing sheet; add a sheet column before the source column, naming the sheet of each step')
 }
 // A column other than area that places parts on a sheet holds area ids, like area does.
 for (const group of new Set(drawing.map((sh) => sh.group))) {
@@ -270,7 +270,7 @@ for (const s of t.steps.rows) {
   const id = hasSheets ? s.sheet || (drawing.length === 1 ? drawing[0].id : '') : ''
   const list = stepsOf.get(id)
   if (list) list.push(s)
-  else bad('sheets', at('steps', s), s.sheet ? `sheet "${s.sheet}" is not a schematic or timeline sheet of sheets.tsv` : 'no sheet; name the sheet of this step')
+  else bad('sheets', at('steps', s), s.sheet ? `sheet "${s.sheet}" is not a schematic or timeline sheet in sheets.tsv` : 'no sheet; name the sheet this step belongs to')
 }
 const partById = new Map(t.parts.rows.map((p) => [p.id, p]))
 /** Parts that some drawing sheet draws. A part on no sheet is in no parts list and no counter. */
@@ -288,22 +288,22 @@ for (const sh of drawing) {
     const ids = s.parts.split(' ').filter(Boolean)
     if (!ids.length) bad('steps', at('steps', s), 'no parts; name the parts of this step, or * for all')
     if (s.parts === '*') {
-      if (timeline) bad('sheets', at('steps', s), 'a timeline step names the parts that arrive at its date; * is not allowed there')
+      if (timeline) bad('sheets', at('steps', s), 'a timeline step names the parts that arrive at its date; * is not allowed on a timeline')
       else for (const p of t.parts.rows) if (p[sh.group]) drawn.add(p.id)
     } else {
       for (const token of ids) {
         const leaves = token.startsWith('-')
         const id = leaves ? token.slice(1) : token
         if (!partIds.has(id)) bad('refs', at('steps', s), `"${id}" is not a part`)
-        else if (leaves && !timeline) bad('sheets', at('steps', s), `"${token}": only a step of a timeline names a part that leaves`)
-        else if (leaves && !arrived.has(id)) bad('sheets', at('steps', s), `"${id}" leaves before it arrived on this timeline`)
-        else if (!partById.get(id)?.[sh.group]) bad('sheets', at('steps', s), `"${id}" has no value in the column ${sh.group} of parts.tsv, which places the parts on sheet "${sh.id}"`)
+        else if (leaves && !timeline) bad('sheets', at('steps', s), `"${token}": only a timeline step can name a part that leaves`)
+        else if (leaves && !arrived.has(id)) bad('sheets', at('steps', s), `"${id}" leaves this timeline before it has arrived`)
+        else if (!partById.get(id)?.[sh.group]) bad('sheets', at('steps', s), `"${id}" has no value in the ${sh.group} column of parts.tsv, which places the parts on sheet "${sh.id}"`)
         else if (!leaves) { arrived.add(id); drawn.add(id) }
       }
     }
     if (timeline) {
       const when = s.when ?? ''
-      if (!WHEN.test(when)) bad('dates', at('steps', s), `when is "${when}"; a step of a timeline needs a date (YYYY, YYYY-MM or YYYY-MM-DD) in a column when of steps.tsv`)
+      if (!WHEN.test(when)) bad('dates', at('steps', s), `when is "${when}"; a timeline step needs a date (YYYY, YYYY-MM or YYYY-MM-DD) in the when column of steps.tsv`)
       else {
         const full = when.padEnd(10, when.length === 4 ? '-01-01' : '-01')
         if (full < last) bad('dates', at('steps', s), `${when} is before the date of the step above; a timeline goes forward in time`)
@@ -344,7 +344,7 @@ if (hasSheets && sheetWord) {
   for (const name of PRESENT) {
     for (const r of t[name].rows) {
       for (const col of t[name].head) {
-        if (col !== 'source' && typed.test(r[col] ?? '')) bad('sheet-number', at(name, r), `${col} names a sheet by its number; name it by its title, because the page numbers its sheets`)
+        if (col !== 'source' && typed.test(r[col] ?? '')) bad('sheet-number', at(name, r), `${col} refers to a sheet by its number; use its title instead, because the page numbers the sheets itself`)
       }
     }
   }
@@ -368,7 +368,7 @@ if (pagePath) {
   }
   for (const key of used) if (!pageKeys.has(key)) bad('words', pageName, `the page uses the word "${key}", and page.tsv has no such key`)
   for (const n of PRESENT) if (!blockRe(n).test(html)) bad('blocks', pageName, `no block <script type="text/tab-separated-values" id="tsv-${n}">`)
-  if (!hasSheets && blockRe('sheets').test(html)) bad('files', 'data/sheets.tsv', 'missing, and the page has a block for it (tsv-sheets); add the table, or remove the block for a page with one drawing sheet')
+  if (!hasSheets && blockRe('sheets').test(html)) bad('files', 'data/sheets.tsv', 'missing, but the page has a block for it (tsv-sheets); add the table, or remove the block if the page has one drawing sheet')
 }
 
 // ---- boundary ----
