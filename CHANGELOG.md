@@ -1,5 +1,13 @@
 # @eins78/agent-skills
 
+## 5.2.0
+
+### Minor Changes
+
+- [#126](https://github.com/eins78/agent-skills/pull/126) [`8a9fe04`](https://github.com/eins78/agent-skills/commit/8a9fe0460e3d284f4f41ebd9a4fc56803da161ff) Thanks [@eins78-agents](https://github.com/apps/eins78-agents)! - **`technical-explainer`** — each of the reader's questions now gets its own sheet on the page; the sheets are listed in a new `sheets.tsv`.
+
+  A sheet is a schematic with its own steps, the same parts grouped by another column, or a timeline of dated changes. Each of these has a lead paragraph, and a step card beside the drawing describes each step in words; the notes sheet comes last. Adding another sheet of these kinds needs no change to `build.mjs`, and a page made without `sheets.tsv` builds as before.
+
 ## 5.1.0
 
 ### Minor Changes
