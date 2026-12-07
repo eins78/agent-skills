@@ -11,7 +11,7 @@
  *
  * <dir> holds the page (one .html file) and data/ with six tables and boundary.txt, and
  * optionally sheets.tsv, which lists the sheets of the page. Without sheets.tsv the page has
- * one drawing sheet and the notes, as before 1.1.0.
+ * one drawing sheet and the notes, as before 1.0.0-beta.2.
  * The tables are the source of truth. The page carries a copy between
  * `<script type="text/tab-separated-values" id="tsv-<name>">` tags, replaced on every build.
  *
