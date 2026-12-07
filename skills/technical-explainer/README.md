@@ -4,7 +4,7 @@
 
 Teaches an agent to turn one system, existing or proposed, into a page that a reader who does not know the system can step through and trust. The skill is a method (frame, collect facts with sources, build, review) plus a working starter page and a build script that checks the fact tables before it writes them into the page.
 
-The page is a drawing set: a title block, numbered sheets, one master schematic with a state per step, and part cards. A request for "how does it work, step by step" is served by the same page: a workflow is a stepped drawing.
+The page is a drawing set: a title block, an index, one sheet per question a reader brings (what it is made of, how one piece of work moves, how it grew, where it runs), each with its own stepped drawing and a step card beside it that tells the step in words, part cards, and a notes sheet. A request for "how does it work, step by step" is served by the same page: a workflow is a stepped drawing. A long essay is not the form; see "Why sheets" below.
 
 Not in scope: decision pages, research reports, experiment results, and the short explaining part inside a decision page. `SKILL.md` names these as other kinds of page and needs no other skill for them.
 
@@ -26,8 +26,9 @@ skills/technical-explainer/
 │   ├── shareable-copy.md            # boundary.txt, and making a copy to share
 │   └── page-rules.md                # layout, surfaces, type, wording, links, drawing, controls
 ├── templates/
-│   ├── explainer.template.html      # starter page: an invented mail-order shop
+│   ├── explainer.template.html      # starter page: an invented mail-order shop on five sheets
 │   └── data/
+│       ├── sheets.tsv                           # the sheets: id, title, lead, kind
 │       ├── parts.tsv  links.tsv  steps.tsv      # facts, a source on every row
 │       ├── areas.tsv  kinds.tsv  page.tsv       # vocabulary and the page's own words
 │       └── boundary.txt                         # what must not be on the page
@@ -42,7 +43,9 @@ skills/technical-explainer/
 - [git](https://git-scm.com/), only for `build.mjs --verify-sources` when a source is a commit id, and for the `sources` cases of `gate-test.mjs`.
 - The starter page needs a browser and nothing else. It loads no font, script or image from another host.
 
-`build.mjs` has 18 checks, each with an id (`node scripts/build.mjs --list-checks`). A failing build prints one line per problem as `[check] file:line: what` and does not touch the page.
+`build.mjs` has 21 checks, each with an id (`node scripts/build.mjs --list-checks`). A failing build prints one line per problem as `[check] file:line: what` and does not touch the page.
+
+`sheets.tsv` is optional. A page made before it existed (skill version 1.0.0-beta.1) has no such table and no block for it; the build then checks and writes it exactly as before: on two Plot pages made with that version, the new build's output was byte for byte the old one's. `references/drawing-set.md` says how to move such a page onto the new starter.
 
 ## Testing
 
@@ -52,9 +55,9 @@ Run after any change to the scripts, the tables or the starter page:
 node skills/technical-explainer/scripts/gate-test.mjs
 ```
 
-It checks that the shipped starter passes and is up to date against its tables, that a copy with real files behind its sources passes `--verify-sources`, and that each of 42 broken copies fails with the right check id and leaves the page unchanged. It fails when `build.mjs` has a check with no breaking case.
+It checks that the shipped starter passes and is up to date against its tables, that a copy with real files behind its sources passes `--verify-sources`, and that each of 65 broken copies fails with the right check id and leaves the page unchanged. It fails when `build.mjs` has a check with no breaking case.
 
-It also proves the other direction, because a gate that stops correct work gets switched off: five honest sources that look suspicious pass (a path with the word "inference", a file named `todo.md`, a link with a query string, a folder named `@scope`), and so do a source in words under `--verify-sources`, the last line of a file, a table with an extra column, and 80 source cells generated from a fixed seed, while 10 generated guesses are rejected. A mistyped option stops the run. The generated cases are a plain seeded loop, not a property-testing library, because the scripts take no dependency.
+It also proves the other direction, because a gate that stops correct work gets switched off: five honest sources that look suspicious pass (a path with the word "inference", a file named `todo.md`, a link with a query string, a folder named `@scope`), and so do a source in words under `--verify-sources`, the last line of a file, a table with an extra column, and 80 source cells generated from a fixed seed, while 10 generated guesses are rejected. A mistyped option stops the run. For the sheets: a copy turned back into a page as made with 1.0.0-beta.1 (no `sheets.tsv`, one sequence of steps, a typed "Sheet 1" in its lead) builds and is then up to date; one drawing sheet needs no `sheet` column; a timeline may mix a year, a month and a day. The generated cases are a plain seeded loop, not a property-testing library, because the scripts take no dependency.
 
 What else was done for version `1.0.0-beta.1`:
 
@@ -106,13 +109,14 @@ The rules in `SKILL.md` are the corrections those pages needed. The rule that a 
 
 - **Only the build is a gate.** `build.mjs` cannot be passed without doing the work. The other items under "Gates before the link goes out" (the look at 390 px, the keyboard pass, the fact-check by another agent) are rules: nothing stops an agent that skips them. A render gate script is planned; it needs a browser library, which would be the skill's first dependency.
 - **`--verify-sources` proves that a source exists, not that it says what the row claims.** That is the fact-check's job. It reads the working tree, not the commit the page was made from, and it cannot check a link, a source in words or a revision label that git does not know; it prints how many of each it skipped.
-- **One sequence of steps.** Two of the pages behind this skill went further: one traced three flows, one stepped through time with a second drawing. The starter has one flow; `references/drawing-set.md` says how to add the rest by hand.
+- **Two kinds of drawing.** A sheet is a schematic (stepped through a flow, a list of areas, or another grouping of the same parts) or a timeline. A sequence of calls, bars to scale or a hand-drawn figure of its own needs a new kind in the page's script and in `build.mjs`.
+- **A sheet's steps come in one order.** A reader cannot pick a flow inside one sheet; a second flow is a second sheet.
 - **No reader switch.** One earlier page had a switch between two readers. The starter has the two levels of the card and a description of the switch.
 - **An extra column is checked, not drawn.** A second dimension on the parts (an origin, an owner) passes the build and reaches the page's data; showing it is a change to the page's script.
 - **The boundary finds a name, not a meaning.** It matches a term in any case and with any separators. It does not find a nickname, a translation or a description that gives the name away.
 - **The exact typefaces are not embedded.** The starter names them and falls back to system faces, so that it loads nothing. Embedding them is described in `references/page-rules.md` and left to the user.
 - **The concept colours were measured for contrast, not tested for colour-blind separation.** The page never relies on colour alone.
-- **A time axis is described, not built.** The starter steps through a flow. `references/drawing-set.md` says how to add `since` and `until`.
+- **The timeline knows dates, not durations.** A part comes at a step and leaves at a step; the ruler is drawn by year. A history inside one year shows its steps close together.
 - **The layout is simple.** Areas flow in table order; there is no routing of wires around boxes. Above about 40 parts the page needs one sheet per subsystem.
 - **No print styles.**
 
@@ -120,6 +124,6 @@ The rules in `SKILL.md` are the corrections those pages needed. The rule that a 
 
 - A render gate script: phone width, console, network, light and dark, as an optional script with a stated dependency.
 - The fact-check as a gate: a file with one verdict per row, tied to the row's text, that the build checks, so a row that changed after the review needs a new verdict.
-- A `flow` column in `steps.tsv` and a time axis (`since`, `until`) in the starter.
+- More kinds of sheet, if the pages ask for them: a sequence of calls between parts, and bars to scale.
 - A notes-file template.
 - Feedback from explainers built at work with earlier versions of the pattern.

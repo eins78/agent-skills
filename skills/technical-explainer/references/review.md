@@ -18,18 +18,19 @@ The brief, to adapt:
 ```
 Check the facts of a technical explainer. You did not write it. Assume nothing in it is right.
 
-The tables: <dir>/data/parts.tsv, links.tsv, steps.tsv, page.tsv
+The tables: <dir>/data/parts.tsv, links.tsv, steps.tsv, page.tsv, sheets.tsv
 The system they describe: <repository path, at commit ...>
 
 For every row of parts.tsv, links.tsv and steps.tsv:
 1. Open the source the row cites. If it does not exist or does not say this, the row is WRONG.
-2. Read the claim in the row (what, detail, label, text) against the source. Where the row
-   describes behaviour and the source is a document, also read the code or the configuration
-   for it: a document can be behind the code.
+2. Read the claim in the row (what, detail, label, text, and the date in when) against the
+   source. Where the row describes behaviour and the source is a document, also read the code
+   or the configuration for it: a document can be behind the code.
 3. Give one verdict: CORRECT, IMPRECISE (true but misleading or too strong), WRONG, or
    CANNOT CHECK (say what you would need).
 
-Then, for page.tsv: check every number, date, name and count in the title, the leads and the notes.
+Then, for page.tsv and the leads in sheets.tsv: check every number, date, name and count in the
+title, the leads and the notes.
 Then say what the page does not show: a part or a link you found in the system that no row has.
 
 Report a table: file and line, verdict, what the source says, the correction. Do not fix anything.
