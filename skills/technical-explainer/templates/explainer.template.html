@@ -246,6 +246,8 @@ tr.sel td.r button { border-color: var(--accent); }
   max-height: min(70vh, 560px); overflow: auto; background: var(--sheet); border: 1.5px solid var(--ink); box-shadow: 0 10px 30px rgba(0, 0, 0, .22);
   padding: 14px 16px 16px; z-index: 10; }
 .card[hidden] { display: none; }
+/* Where the step card has the right-hand column, the part card opens at the left, so the step stays readable. */
+@media (min-width: 1120px) { .card { right: auto; left: max(20px, calc((100vw - 1240px) / 2 + 24px)); } }
 .card-h { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .card-h .r { font: 500 12px var(--f-mono); color: var(--ink2); letter-spacing: .06em; }
 .card-x { border: 1px solid var(--ink); background: var(--chip); min-height: 44px; padding: 3px 12px; cursor: pointer; font: 500 11px var(--f-mono); }

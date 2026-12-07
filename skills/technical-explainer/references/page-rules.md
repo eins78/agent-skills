@@ -29,7 +29,7 @@ The rules every explainer page follows. The starter page already follows each on
 - Every drawing re-flows by width: the script lays the areas out in three, two or one column. A drawing that only shrinks becomes unreadable at 390 px.
 - The step card sits beside the drawing from 1,120 px up and above it below that, so on a phone the text comes first and the drawing follows.
 - The step buttons, the switches and the card's close button are at least 44 px high; a button inside a table row at least 36 px. Reason: a finger.
-- The part card is fixed to the bottom of the screen on a phone and leaves the drawing visible above it.
+- The part card is fixed to the bottom of the screen on a phone and leaves the drawing visible above it. Where the step card has its own column, the part card opens at the left, so it never covers the step.
 - Check at 390 px before anyone else sees the page.
 
 ## The two surfaces

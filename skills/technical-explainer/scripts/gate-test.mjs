@@ -394,6 +394,46 @@ for (const h of HONEST) {
   report(caught === GUESSY.length, `${caught} of ${GUESSY.length} generated guess sources are rejected${missed.length ? `: missed ${missed.join(' | ')}` : ''}`)
 }
 
+// 5b. Generated timelines, from a fixed seed: dates that go forward pass, in any mix of year, month and day;
+// the same dates with two of different value swapped fail [dates].
+{
+  let seed = 20261207
+  const rnd = (/** @type {number} */ n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
+  const pad = (/** @type {number} */ v) => String(v).padStart(2, '0')
+  const full = (/** @type {string} */ w) => w.padEnd(10, w.length === 4 ? '-01-01' : '-01')
+  /** Writes the dates into the when column of the five timeline steps of a copy. @param {string} dir @param {string[]} list */
+  const setDates = (dir, list) => {
+    const file = join(dir, 'data/steps.tsv')
+    let k = 0
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/^(growth\t(?:[^\t]*\t){4})[^\t]*(\t)/gm, (_, a, b) => a + list[k++] + b))
+    if (k !== list.length) throw new Error(`the starter has ${k} timeline steps, the case wrote ${list.length} dates`)
+  }
+  let forward = 0, swapped = 0, swaps = 0
+  const misses = []
+  for (let i = 0; i < 30; i++) {
+    const dates = Array.from({ length: 5 }, () => {
+      const y = 1990 + rnd(40), m = 1 + rnd(12), d = 1 + rnd(28), g = rnd(3)
+      return g === 0 ? `${y}` : g === 1 ? `${y}-${pad(m)}` : `${y}-${pad(m)}-${pad(d)}`
+    }).sort((a, b) => (full(a) < full(b) ? -1 : full(a) > full(b) ? 1 : 0))
+    const d1 = freshCopy()
+    setDates(d1, dates)
+    if (!build([d1]).out.includes('[dates]')) forward++
+    else misses.push(`forward ${dates.join(' ')}`)
+    rmSync(d1, { recursive: true, force: true })
+    const a = rnd(4), b = a + 1 + rnd(4 - a)
+    if (full(dates[a]) === full(dates[b])) continue
+    const back = [...dates]
+    ;[back[a], back[b]] = [back[b], back[a]]
+    swaps++
+    const d2 = freshCopy()
+    setDates(d2, back)
+    if (build([d2]).out.includes('[dates]')) swapped++
+    else misses.push(`swapped ${back.join(' ')}`)
+    rmSync(d2, { recursive: true, force: true })
+  }
+  report(forward === 30 && swapped === swaps && swaps > 20, `${forward} of 30 generated timelines that go forward pass; ${swapped} of ${swaps} with two dates swapped fail [dates]${misses.length ? `: ${misses.join(' | ')}` : ''}`)
+}
+
 // 6. No check of build.mjs is without a breaking case.
 const ids = build(['--list-checks']).out.trim().split('\n').map((l) => l.split('\t')[0])
 const proven = new Set(CASES.map((c) => c.check))
