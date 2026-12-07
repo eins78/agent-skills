@@ -442,7 +442,7 @@ count_planned	not built yet
 count_present	parts at this date
 count_new	new at this date
 caption	How to read the drawing: a box is an area of the shop, with a zone reference from the frame (A1, B2). A block is one part; the letter of its designator is its kind and the number counts the parts of that kind. An arrow joins two areas that are neighbours on the sheet and carries the labels of the messages between them. A flag at the foot of a box names an area that is not a neighbour. A hatched box is an area the shop uses but does not own. A label in [brackets] belongs to a link that does not exist today: it is planned, or it was removed.
-caption_time	How to read the timeline: the ruler runs from the first date to the last on one scale, with a tick for each year; each numbered mark is a step. The drawing under it holds the parts that existed at the date of the step. A block with a thick outline came at that date, a faint block came later, and a block that is struck through had left. Boxes, wires and flags read as on the other drawings.
+caption_time	How to read the timeline: the ruler runs from the first date to the last on one scale, with a tick for each year, or for each month when the history spans less than two years; each numbered mark is a step. The drawing under it holds the parts that existed at the date of the step. A block with a thick outline came at that date, a faint block came later, and a block that is struck through had left. Boxes, wires and flags read as on the other drawings.
 legend_designators	Designators
 legend_status	Status of a part
 legend_lines	Lines
@@ -601,9 +601,6 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
   // Reference designators: the letter is the kind, the number is the place in the parts table.
   const cnt = {};
   P.forEach((p) => { const l = kindOf.get(p.kind).letter; cnt[l] = (cnt[l] || 0) + 1; p.ref = l + cnt[l]; });
-  // A concept colour per owned area, the same on every sheet and wherever the area is named.
-  let ci = 0;
-  A.forEach((a) => { a.col = a.owned === 'yes' ? `--c${(ci++ % 5) + 1}` : '--c-out'; });
 
   // "Exists today" is built or in progress. Planned, outlook and removed parts do not exist today.
   const exists = (p) => p.status === 'built' || p.status === 'in-progress';
@@ -622,10 +619,12 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   const cv = document.createElement('canvas').getContext('2d');
   const tw = (t, font) => { cv.font = font; return cv.measureText(t).width; };
-  const fit = (t, max, font) => {
-    if (tw(t, font) <= max) return t;
+  // ls is the letter spacing in px, which the canvas does not measure.
+  const fit = (t, max, font, ls) => {
+    const m = (s) => tw(s, font) + (ls || 0) * s.length;
+    if (m(t) <= max) return t;
     let s = t;
-    while (s.length > 1 && tw(s + '…', font) > max) s = s.slice(0, -1);
+    while (s.length > 1 && m(s + '…') > max) s = s.slice(0, -1);
     return s.replace(/\s+$/, '') + '…';
   };
   const F_NAME = (px) => `500 ${px}px ${css('--f-body')}`;
@@ -805,24 +804,32 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
       return s;
     }
 
-    // The ruler of a timeline: one scale from the first year to the year after the last step, a tick per year,
-    // and a numbered mark per step. Marks that would touch are lifted onto a second row.
+    // The ruler of a timeline: one scale and a numbered mark per step. A history of two years or more has a tick
+    // per year, from the first year to the year after the last step; a shorter one has a tick per month.
+    // Marks that would touch are lifted onto a second row.
     const when = (s) => Date.UTC(+s.when.slice(0, 4), s.when.length > 4 ? +s.when.slice(5, 7) - 1 : 0, s.when.length > 7 ? +s.when.slice(8, 10) : 1);
     function rulerSvg(W) {
       const M = 22, R = 10, LIFT = 2 * R + 6;
-      const y0 = +steps[0].when.slice(0, 4), y1 = +steps[steps.length - 1].when.slice(0, 4) + 1;
-      const t0 = Date.UTC(y0, 0, 1), t1 = Date.UTC(y1, 0, 1);
+      const first = steps[0].when, last = steps[steps.length - 1].when;
+      const y0 = +first.slice(0, 4), y1 = +last.slice(0, 4);
+      const byMonth = y1 - y0 < 2;
+      // A tick is a year, or a month counted from January of the first year.
+      const u0 = byMonth ? y0 * 12 + (first.length > 4 ? +first.slice(5, 7) - 1 : 0) : y0;
+      const u1 = byMonth ? y1 * 12 + (last.length > 4 ? +last.slice(5, 7) : 12) : y1 + 1;
+      const at = (u) => (byMonth ? Date.UTC(Math.floor(u / 12), u % 12, 1) : Date.UTC(u, 0, 1));
+      const name = (u) => (byMonth ? `${Math.floor(u / 12)}-${String((u % 12) + 1).padStart(2, '0')}` : String(u));
+      const t0 = at(u0), t1 = at(u1);
       const x = (v) => M + ((v - t0) / (t1 - t0)) * (W - 2 * M);
       const xs = steps.map((s) => x(when(s)));
       const lastInRow = [];
       const row = xs.map((v) => { let r = 0; while (lastInRow[r] !== undefined && v - lastInRow[r] < 2 * R + 3) r++; lastInRow[r] = v; return r; });
       const Y = 8 + R + Math.max(...row) * LIFT, H = Y + 32;
-      const every = [1, 2, 5, 10, 20, 50].find((k) => ((W - 2 * M) / (y1 - y0)) * k >= 44) || 100;
+      const every = [1, 2, 3, 6, 12, 24, 60].find((k) => ((W - 2 * M) / (u1 - u0)) * k >= (byMonth ? 58 : 44)) || 120;
       let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><line class="rl" x1="${M}" y1="${Y}" x2="${W - M}" y2="${Y}"/>`;
-      for (let y = y0; y <= y1; y++) {
-        const xx = x(Date.UTC(y, 0, 1));
+      for (let u = u0; u <= u1; u++) {
+        const xx = x(at(u));
         s += `<line class="rt" x1="${xx}" y1="${Y - 4}" x2="${xx}" y2="${Y + 5}"/>`;
-        if ((y - y0) % every === 0) s += `<text class="rtl" x="${xx}" y="${Y + 20}" text-anchor="${y === y1 ? 'end' : y === y0 ? 'start' : 'middle'}">${y}</text>`;
+        if ((u - u0) % every === 0) s += `<text class="rtl" x="${xx}" y="${Y + 20}" text-anchor="${u === u1 ? 'end' : u === u0 ? 'start' : 'middle'}">${name(u)}</text>`;
       }
       xs.forEach((v, i) => {
         const cy = Y - row[i] * LIFT;
@@ -847,8 +854,11 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
         s += `<rect class="zbase" width="${z.w}" height="${z.h}"/>`;
         if (a.owned !== 'yes') s += `<rect class="zhatch" width="${z.w}" height="${z.h}"/>`;
         s += `<rect x="10" y="11" width="8" height="8" style="fill:var(${a.col})"/>`;
-        s += `<text class="zt" x="24" y="20">${esc(a.name.toUpperCase())}</text>`;
-        s += `<text class="zc" x="${z.w - 10}" y="20" text-anchor="end">${z.ref} · ${n.filter(exists).length}/${n.length}</text>`;
+        // The area's name is cut where the zone reference begins; the full name is in its title and in the parts list.
+        const zref = `${z.ref} · ${n.filter(exists).length}/${n.length}`;
+        const zname = fit(a.name.toUpperCase(), z.w - 24 - tw(zref, F_MONO(10)) - 18, `600 13px ${css('--f-display')}`, 1.3);
+        s += `<text class="zt" x="24" y="20">${zname === a.name.toUpperCase() ? '' : `<title>${esc(a.name)}</title>`}${esc(zname)}</text>`;
+        s += `<text class="zc" x="${z.w - 10}" y="20" text-anchor="end">${zref}</text>`;
         s += `<line class="zsep" x1="0" y1="${lo.HEAD - 2}" x2="${z.w}" y2="${lo.HEAD - 2}"/>`;
         s += `<g data-flags="${a.id}"></g></g>`;
       }
@@ -951,6 +961,7 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
     }).observe(svgBox);
     d.render = () => { lastW = Math.floor(svgBox.clientWidth); render(); };
     d.apply = apply;
+    d.areas = SA;
     return d;
   }
 
@@ -971,6 +982,17 @@ runs	4	Outside	The payment provider and the carrier run on their own systems. Th
   document.querySelectorAll('[data-w]').forEach((el) => { el.innerHTML = rich(w(el.dataset.w)); });
   document.querySelectorAll('[data-w-aria]').forEach((el) => { el.setAttribute('aria-label', w(el.dataset.wAria)); });
   SH.forEach((sh) => { if (sh.kind !== 'notes') DRAW.push(makeDrawing(sh, $('#sheet-' + sh.id), S.filter((s) => sheetOf(s) === sh.id), !DRAW.length)); });
+  // A concept colour per owned area, the same on every sheet and wherever the area is named. Two areas on one sheet
+  // never share a colour (up to five owned areas a sheet); otherwise the colour used least so far is taken, so an
+  // area that only a grouping sheet shows does not use up the colours of the others.
+  const used = {};
+  A.forEach((a) => {
+    if (a.owned !== 'yes') { a.col = '--c-out'; return; }
+    const taken = new Set(A.filter((b) => b !== a && b.col && DRAW.some((d) => d.areas.includes(a) && d.areas.includes(b))).map((b) => b.col));
+    const order = ['--c1', '--c2', '--c3', '--c4', '--c5'].sort((x, y) => (used[x] || 0) - (used[y] || 0));
+    a.col = order.find((c) => !taken.has(c)) || order[0];
+    used[a.col] = (used[a.col] || 0) + 1;
+  });
   $('#idx').innerHTML = SH.map((sh, i) => `<li><a href="#sheet-${sh.id}"><b>${i + 1}</b>${esc(sh.title.replace(/`/g, ''))}</a></li>`).join('');
   document.querySelectorAll('#st-hide, .cap-n .pl, .lg-pl').forEach((el) => { el.hidden = !anyMissing; });
 

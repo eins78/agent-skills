@@ -116,6 +116,8 @@ function sourceRepo(dir) {
     }
     execFileSync('git', ['-C', repo, 'add', '-A'])
     execFileSync('git', ['-C', repo, '-c', 'user.name=gate', '-c', 'user.email=gate@example.invalid', 'commit', '-q', '-m', 'sources'])
+    // A plain tag; a user's config may sign every tag, which would ask for a message here.
+    execFileSync('git', ['-C', repo, '-c', 'tag.gpgSign=false', '-c', 'tag.forceSignAnnotated=false', 'tag', 'v1.0.0'])
     return repo
   } catch {
     return undefined
@@ -211,6 +213,10 @@ const CASES = [
     break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'packages/@scope/missing.ts:3' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
   },
   {
+    check: 'sources', name: 'a cited tag that git does not know',
+    break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'v9.9.9' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
+  },
+  {
     check: 'sources', name: 'a cited commit that does not exist',
     break: (d) => { const repo = sourceRepo(d); addRow(d, 'parts', part({ source: 'deadbeefdeadbeef' })); return repo ? ['--verify-sources', repo] : ['--no-git'] },
   },
@@ -290,6 +296,14 @@ for (const h of HONEST) {
     const r = build([dir, '--check', '--verify-sources', repo])
     const others = r.out.split('\n').filter((l) => /^\[/.test(l) && !l.startsWith('[stale]'))
     report(others.length === 0, `a source in words and an unknown revision label pass --verify-sources${others.length ? `\n${others.join('\n')}` : ''}`)
+    // A tag that git knows is a revision, as a commit is: a timeline cites one for a date.
+    const d3 = freshCopy()
+    cpSync(join(dir, 'repo'), join(d3, 'repo'), { recursive: true })
+    edit(d3, 'data/steps.tsv', (s) => s.replace('\tdocs/history.md:40\n', '\tv1.0.0; docs/history.md:40\n'))
+    const r3 = build([d3, '--check', '--verify-sources', join(d3, 'repo')])
+    const o3 = r3.out.split('\n').filter((l) => /^\[/.test(l) && !l.startsWith('[stale]'))
+    report(o3.length === 0, `a tag that git knows passes --verify-sources${o3.length ? `\n${o3.join('\n')}` : ''}`)
+    rmSync(d3, { recursive: true, force: true })
     // The last line of a file is a line of that file.
     const d2 = freshCopy()
     addRow(d2, 'parts', part({ source: `shop/basket/pay.py:${BUILD_LINES}` }))

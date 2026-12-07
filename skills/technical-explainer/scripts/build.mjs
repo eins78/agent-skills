@@ -464,6 +464,8 @@ function verifySources(repo) {
         }
         // A source in words ("internal design note, revision 3") is allowed and cannot be proven here.
         if (/\s/.test(item)) { count.words++; continue }
+        // A tag or a branch that git knows (v2.40.0) names a revision, as a commit does; a timeline cites it for a date.
+        if (!item.includes('/') && !existsSync(resolve(root, item)) && git(['rev-parse', '--verify', '-q', `${item}^{commit}`])) { count.commits++; continue }
         const m = item.match(PATH)
         if (!m) { bad('sources', at(name, r), `"${item}" is not a path, a commit or a link`); continue }
         const [, path, from, to, rev] = m
@@ -511,7 +513,7 @@ const ran = Object.keys(CHECKS).filter((id) => (id !== 'stale' || checkOnly) && 
 // The sheet count is computed here and on the page, never typed.
 const sheetCount = hasSheets ? `; ${n.sheets} sheets (${drawing.map((sh) => `${sh.id}: ${sh.kind}, ${stepsOf.get(sh.id)?.length ?? 0} steps`).join('; ')}; notes)` : ''
 console.log(`ok: ${n.parts} parts, ${n.links} links, ${n.steps} steps, ${n.areas} areas${sheetCount}; ${terms.length} boundary terms; ${ran.length} of ${Object.keys(CHECKS).length} checks ran`)
-if (verified) console.log(`sources: ${verified.paths} paths and ${verified.commits} commits found in ${repoArg}; not checked: ${verified.links} links, ${verified.words} sources in words, ${verified.labels} revision labels`)
+if (verified) console.log(`sources: ${verified.paths} paths and ${verified.commits} commits or tags found in ${repoArg}; not checked: ${verified.links} links, ${verified.words} sources in words, ${verified.labels} revision labels`)
 else console.log('sources: not verified against a repository (run with --verify-sources <repo>)')
 if (checkOnly) process.exit(0)
 if (pagePath && built !== html) {

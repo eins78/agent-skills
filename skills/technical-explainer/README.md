@@ -94,6 +94,22 @@ What the run changed in the skill:
 
 Open after the run: with 69 links, the overview step cuts most wire labels with an ellipsis (the full labels are in the cards); `assumed` exists only on parts, so a doubt about a link has to be written on one of its ends; a second master drawing still needs a change to `build.mjs`.
 
+## Why sheets
+
+Version 1.0.0-beta.1 split a page into sheets only above about 40 parts, and its build held one drawing: a second view meant a new table in `build.mjs`. So nobody made one. On the same subject (the public repository of [Plot](https://github.com/plot-pm/plot), at one commit), the two pages made with it had one drawing and the notes. The page made without the skill had nine sheets, and the pages the skill was distilled from had three to six, one per question: the parts, the life of one change, the history, where it runs. The skill's author preferred the sheets to the essay form: "all essay forms authored so far did not really click for me", and "with several sheets and inline prose cards […] it much more understanble anyhow."
+
+Version 1.1.0 makes one sheet per reader question the default. The agent lists the questions before the research. The sheets come from `sheets.tsv`, and a step's text sits in a card beside its drawing.
+
+**The re-test.** An agent with only the changed skill got the same request and owner answers as the first run, and no word about sheets. It wrote seven questions down first and made five sheets: the parts (7 steps), one plan by hand (9), the fleet station by station (9), a timeline of how Plot grew (9 dated commits) and the notes. It gave a reason for each question without a sheet. The page has 38 parts, 53 links and 34 steps; `--verify-sources` found its 315 paths and 17 commits. In a browser (Chromium through Playwright), at 390 and 1,280 px, light and dark, no step of any sheet scrolls the body sideways, the console is empty, and nothing loads from another host.
+
+| On the same subject | Sheets | Words a reader sees at the first step |
+|---|---|---|
+| Without the skill | 9, one per topic | about 5,100 |
+| Skill 1.0.0-beta.1 | 2: one drawing and the notes | about 1,500 |
+| Skill 1.1.0 | 5: four drawings with steps, and the notes | about 2,600 |
+
+What the re-test changed: the ruler gets a tick per month when the history spans less than two years (Plot's spans nine months); a tag counts as a source under `--verify-sources`; areas that only a grouping sheet shows no longer use up the five colours; a long area name is cut before its zone reference.
+
 ## Provenance
 
 The pattern comes from six explainers built between October and November 2026, on seven pages:
@@ -116,7 +132,7 @@ The rules in `SKILL.md` are the corrections those pages needed. The rule that a 
 - **The boundary finds a name, not a meaning.** It matches a term in any case and with any separators. It does not find a nickname, a translation or a description that gives the name away.
 - **The exact typefaces are not embedded.** The starter names them and falls back to system faces, so that it loads nothing. Embedding them is described in `references/page-rules.md` and left to the user.
 - **The concept colours were measured for contrast, not tested for colour-blind separation.** The page never relies on colour alone.
-- **The timeline knows dates, not durations.** A part comes at a step and leaves at a step; the ruler is drawn by year. A history inside one year shows its steps close together.
+- **The timeline knows dates, not durations.** A part comes at a step and leaves at a step. The ruler has a tick per year, or per month for a history of less than two years; steps a few days apart are lifted onto a second row of marks.
 - **The layout is simple.** Areas flow in table order; there is no routing of wires around boxes. Above about 40 parts the page needs one sheet per subsystem.
 - **No print styles.**
 
