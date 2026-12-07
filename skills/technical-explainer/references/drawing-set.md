@@ -1,10 +1,11 @@
 # The drawing set
 
-The starter page (`templates/explainer.template.html`) is a working drawing set. This file says what each piece is for and how to adapt it. Read it together with the page's source: the script is commented at every mechanism.
+The starter page (`templates/explainer.template.html`) is a working drawing set with five sheets: three schematics, a timeline and the notes. This file says what each piece is for and how to adapt it. Read it together with the page's source: the script is commented at every mechanism.
 
 ## Contents
 
 - [The pieces](#the-pieces)
+- [One sheet per question](#one-sheet-per-question)
 - [The tables behind them](#the-tables-behind-them)
 - [Designators](#designators)
 - [Status marks](#status-marks)
@@ -17,20 +18,45 @@ The starter page (`templates/explainer.template.html`) is a working drawing set.
 
 | Piece | What it is | Why |
 |---|---|---|
-| Title block | Kicker, title, one lead sentence; then cells: drawing id, revision, date, part counts, status of the whole, source | The reader learns in ten seconds what the page shows, how current it is and whether the system is built |
-| Sheet | A numbered section ("Sheet 1 / 2") with a heading and a plain lead paragraph | One question per sheet. The lead serves the reader who needs the gist |
-| Step bar | Previous and next buttons, one button per step, a play button that is also the pause button, the hide switch | Stepping is the main interaction |
-| Step caption | Step number, title, a paragraph, the source of the step, three counters | The step is also told in text; the page reads without the drawing |
+| Title block | Kicker, title, one lead sentence; then cells: drawing id, revision, date, number of sheets, part counts, status of the whole, source | The reader learns in ten seconds what the page shows, how current it is and whether the system is built |
+| Page bar | The index of the sheets (number and title, each a link), the hide switch and the theme switch | The reader sees the questions the page answers and jumps to one. The two switches act on every sheet |
+| Sheet | A numbered section ("Sheet 2 / 5") with a heading and a plain lead paragraph, made from one row of `sheets.tsv` | One question per sheet. The lead serves the reader who needs the gist |
+| Step bar | Previous and next buttons, one button per step, a play button that is also the pause button | Stepping is the main interaction. Each drawing sheet has its own |
+| Step card | Step number (and date, on a timeline), title, a paragraph, the parts of the step as buttons, the source, two or three counters. Beside the drawing on a wide screen and sticky there; above it on a phone | The step is told in words next to what it describes, and the card reads without the drawing |
 | Schematic | A frame with a zone grid (columns 1, 2 …, rows A, B …), one box per area, one block per part | The zone reference lets a flag and the text point at a place |
+| Timeline ruler | One scale from the first year to the year after the last step, a tick per year, a numbered mark per step; the schematic under it shows the parts that existed at the step's date | Time is drawn to scale, and the same parts show how the system grew |
 | Figure caption | How to read the drawing | A reader has not seen this notation before |
 | Legend | The designator letters of this subject, the status marks in use, the line kinds | The legend is the glossary |
 | Parts list | The same parts as a table: designator, name, kind, area, status, source | The drawing's data for a reader who wants to look something up, and for a screen reader |
 | Part card | Opens on a tap or a key: designator, name, what it does, the detail, any assumption, its connections as buttons, the source | The detail layer. It never opens on hover |
 | Notes sheet | Made from; does not exist yet; assumed, not read; simplified; left out on purpose | The reader learns how far to trust the page |
 
+## One sheet per question
+
+A reader comes with questions, and one drawing stepped through one sequence answers one of them. The page answers each question that has enough facts on a sheet of its own. List the questions before the research (the list is in `SKILL.md`, section 1), keep the ones the research can answer with three or more sourced steps, and give each a row in `sheets.tsv`.
+
+| The question | `kind` | What a step is | The starter's sheet |
+|---|---|---|---|
+| What is it made of? | `schematic` | An area or a subsystem, after an overview step with `*` | What the shop is made of |
+| How does one request, order or change move through it? | `schematic` | The parts that act at this moment. The sheet draws only the parts its steps name | One order, from basket to parcel |
+| How did it grow? | `timeline` | A dated change: the parts that came (`id`) and left (`-id`) at that date | How the shop grew |
+| Where does it run? Who acts on which part? | `schematic` with `group` | A place or an actor. The parts are placed by another column of `parts.tsv` | Where each part runs |
+| What is planned, and in which order? | `schematic` | What exists after this delivery | (none) |
+| What is assumed, simplified, left out? | `notes` | (no steps; always the last sheet) | Notes |
+
+Order the sheets as a reader would ask: the parts first, then how one thing moves, then the rest. The page numbers the sheets and builds the index; a cell that types "Sheet 2" fails the build, because it points at another sheet once one is added.
+
+A sheet of more than about 40 parts is hard to read on a phone. Split it: an overview sheet whose steps go through the subsystems, then one sheet per subsystem whose steps name only that subsystem's parts.
+
+Two questions can share one sheet only when they share their steps. "How does an order move" and "how does a return move" are two sheets, not one sheet with ten steps.
+
 ## The tables behind them
 
-`parts.tsv`, `links.tsv` and `steps.tsv` hold the facts and need a source on every row. `areas.tsv` and `kinds.tsv` hold the vocabulary of this subject. `page.tsv` holds the words of the page itself, so a page in another language changes one file and no script. Three things stay in the HTML: the `lang` attribute, the text shown when scripts are off, and the letter of the hide key.
+`parts.tsv`, `links.tsv` and `steps.tsv` hold the facts and need a source on every row. `sheets.tsv` lists the sheets: an id, a title, the lead paragraph and a kind. `areas.tsv` and `kinds.tsv` hold the vocabulary of this subject. `page.tsv` holds the words of the page itself, so a page in another language changes one file and no script. Three things stay in the HTML: the `lang` attribute, the text shown when scripts are off, and the letter of the hide key.
+
+`steps.tsv` names the sheet of each step in its `sheet` column, and numbers the steps of each sheet from 1. A timeline step carries its date in `when` (`2021`, `2021-05` or `2021-05-14`); the dates go forward. A schematic sheet with a `group` in `sheets.tsv` places each part in the area named in that column of `parts.tsv` (for example `runs`, holding area ids such as `server`); a part with an empty cell there is not on that sheet. A part may have a value in several such columns, and the areas of every grouping live in the one `areas.tsv`; a sheet draws only the areas that hold its parts.
+
+A page without `sheets.tsv` (made before it existed) has one schematic sheet and the notes, and the build checks it as before. To move such a page onto the new starter, copy its tables beside the new starter page, delete the `tsv-sheets` block from the page, and copy into `page.tsv` the words the build names as missing (the `words` check lists each one; the starter's `page.tsv` has them). The page then shows one schematic and the notes, with the titles from `sheet1_title` and `sheet2_title`. Add `sheets.tsv` and its block to split it.
 
 A link is written as `[text](https://…)`. It works in every value of `page.tsv`, in a part's `what`, `detail` and `assumed`, and in a step's `text`. It does not work in a name or a label, because those are drawn inside the SVG.
 
@@ -76,35 +102,34 @@ Keep link labels short: two or three words that say what travels ("paid notice",
 
 ## The step axis
 
-A step is a state of the drawing: `steps.tsv` names the parts that are in focus, and the page dims the rest and shows only the wires between parts in focus. `*` puts every part in focus. Start with an overview step, so the page opens on the whole system.
+A step is a state of one drawing: `steps.tsv` names the parts that are in focus, and the page dims the rest and shows only the wires between parts in focus. `*` puts every part of the sheet in focus. Start the first sheet with an overview step, so the page opens on the whole system. A later sheet may start straight at its first moment.
 
-| The question | The axis | A step is |
-|---|---|---|
-| How does it work? | One request, one order, one message through the system | The parts that act at this moment |
-| What talks to what? | Data flows | One flow from end to end |
-| What is proposed? | Today against proposed, or the build order | What exists after this delivery |
-| How did it grow? | Time | The parts fitted at this date |
+Each sheet has one axis, from its question (see the table above). When the subject has several flows (a request, an import, a start-up), each flow is a sheet. In a traced flow, a part that was in an earlier step can stay lit while the current one is marked; that helps on a long path.
 
-The starter has one sequence of steps. When the subject has several flows (a request, an import, a start-up), choose: one step per flow on the "what talks to what" axis, or a control that picks the flow and a `flow` column in `steps.tsv` that the script filters by. In a traced flow, a part that was in an earlier step can stay lit while the current one is marked; that helps on a long path.
+On a timeline the axis is time. A step names the parts that came at its date and, with `-id`, those that left; the page works out which parts existed at each step. A part that came is drawn with a thick outline; a part that comes later is faint; a part that left is struck through. A part whose status is `removed` looks as it was while it existed. Read every date from a commit, a tag or a changelog line, and cite it as the step's source.
 
-Five to nine steps are enough. For a time axis, add `since` and `until` columns to `parts.tsv`, derive the state of each part per step in the page's script, and extend `build.mjs` so that it checks the dates; do not keep the dates in prose.
+Three to nine steps per sheet are enough.
 
 ## Adapting the starter page
 
-- **A second master drawing** (a timeline, a second view): add a `<section class="sheet">` (the page numbers the sheets itself), and add a table and a block for its data to `build.mjs` (`TABLES`) and to the page.
+- **A sheet for a question**: a row in `sheets.tsv` and its steps in `steps.tsv`. No change to the page's script or to `build.mjs`. Delete the starter's sheets that answer no question of your reader, with their steps.
+- **A view that is neither a schematic nor a timeline** (a sequence of calls, bars to scale): a new `kind` is a change to the page's script and to `SHEET_KINDS` in `build.mjs`. Before that, ask whether a schematic with its own steps or its own `group` answers the question.
 - **A small static figure** (a formula, a before-and-after): write it by hand as inline SVG, with `<title>`, a caption and text labels. Use the tokens (`var(--ink)`), never a colour value.
 - **A figure to scale** (limit bars, durations): one scale for the whole figure, labelled ticks, the unit in the caption.
-- **More than about 40 parts**: one sheet per subsystem, and an overview sheet whose blocks are the subsystems.
+- **More than about 40 parts**: an overview sheet that steps through the subsystems, then one sheet per subsystem whose steps name only its parts (see "One sheet per question").
 - **Two readers who need different depth**: the card already has two levels (`what`, `detail`). If whole paragraphs or sheets are for one reader only, add one switch that names the two readers, mark the optional boxes with a word ("Detail", "Note"), keep both readers' text in the page, and remember the choice like the hide switch. The gist reader's view is the default, and nothing a reader needs to judge a fact is behind the switch.
 - **Another language**: set `lang` in `page.tsv` and translate its values; the script sets the page's language from it, and words of 12 letters and more then break by that language's rules. The date stays `YYYY-MM-DD`. Three strings stay in the HTML: the text shown when scripts are off, the letter of the hide key, and the `lang` attribute a reader sees before the script runs. Check the longest part name at 390 px: a compound word is cut with an ellipsis in its block.
 - **More than five owned areas**: the starter has five concept colours and then uses them again. Add tokens `--c6` and up on both surfaces, measured for contrast, or group the areas.
 - **Motion**: the starter moves only between steps. Anything that moves by itself needs a pause button and must stop under `prefers-reduced-motion`.
 
-Keep these when you adapt: the title block with the status of the whole, a lead paragraph on every sheet, the caption and the legend, the parts list, the notes sheet, and the data blocks written by the build.
+Keep these when you adapt: the title block with the status of the whole, the index of the sheets, a lead paragraph on every sheet, the step card beside the drawing, the caption and the legend, the parts list, the notes sheet, and the data blocks written by the build.
 
 ## What the script does for you
 
-- Lays the areas out in three, two or one column by the width of the page, so the same drawing works on a phone.
+- Makes one section per row of `sheets.tsv` from the two templates in the page, numbers them and lists them in the index.
+- Lays the areas out in three, two or one column by the width of the drawing, so the same drawing works on a phone. On a screen 1,120 px wide and more, the step card takes a column of 320 px beside the drawing and stays in view while the drawing scrolls.
+- Steps the sheet that holds the focus with the arrow keys, or else the drawing sheet that fills most of the window. Plays one sheet at a time.
+- Marks a selected part on every sheet and in every list.
 - Measures every name with the page's own fonts and cuts it with an ellipsis where its block ends; the full name is in the card and the parts list.
 - Reserves room for the most flags any step needs, so the boxes keep their size from step to step.
 - Moves focus into the card when it opens and back to the opener when it closes.

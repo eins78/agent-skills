@@ -9,7 +9,9 @@
  *   node build.mjs <dir> --page <file>            name the page, if <dir> holds more than one .html file
  *   node build.mjs --list-checks                  print the id of every check
  *
- * <dir> holds the page (one .html file) and data/ with six tables and boundary.txt.
+ * <dir> holds the page (one .html file) and data/ with six tables and boundary.txt, and
+ * optionally sheets.tsv, which lists the sheets of the page. Without sheets.tsv the page has
+ * one drawing sheet and the notes, as before 1.1.0.
  * The tables are the source of truth. The page carries a copy between
  * `<script type="text/tab-separated-values" id="tsv-<name>">` tags, replaced on every build.
  *
@@ -32,8 +34,11 @@ const CHECKS = /** @type {const} */ ({
   ids: 'an id is malformed or used twice',
   values: 'a kind, area, status or owned value is not one of the allowed values',
   refs: 'a link or a step names a part that does not exist, or a link is doubled',
-  steps: 'the steps are not numbered 1, 2, 3 … or a step has no parts',
+  steps: 'the steps of a sheet are not numbered 1, 2, 3 … or a step has no parts',
   reach: 'a part is in no step, so it is dimmed at every step and the parts list never shows it',
+  sheets: 'sheets.tsv is wrong: an unknown kind, no notes sheet at the end, a step on no drawing sheet, a drawing sheet with no step, or a group column that does not place a part',
+  dates: 'a step of a timeline has no date, or its dates go back',
+  'sheet-number': 'a cell names a sheet by its number, which goes stale when a sheet is added (only with sheets.tsv)',
   source: 'a part, link or step has no source',
   assumed: 'a source cell admits a guess; an assumption belongs in the assumed column',
   page: 'a required key of the page table is missing or empty, or the date is not a date',
@@ -46,23 +51,30 @@ const CHECKS = /** @type {const} */ ({
 })
 
 /**
- * Column order of each table. `sourced` tables need a source on every row.
+ * Column order of each table. `sourced` tables need a source on every row; an `optional` table may be absent.
  * A table may carry extra columns of its subject (an owner, an origin) anywhere before the last column;
  * the checks hold them to the boundary list, and the page's script decides how to show them.
- * `links.tsv` may carry a `status` column for a link that is planned between two parts that exist.
+ * Extra columns the build reads: `status` on links (a planned link between two parts that exist),
+ * `sheet` and `when` on steps (the sheet of a step, the date of a timeline step), `group` on sheets
+ * (the column of parts.tsv that places the parts in areas on that sheet).
  * No table ends in a column that may be empty: an editor that strips trailing
  * white space would then remove the last tab and change the field count.
  */
 const TABLES = /** @type {const} */ ({
-  page: { cols: ['key', 'value'], sourced: false },
-  areas: { cols: ['id', 'name', 'short', 'owned'], sourced: false },
-  kinds: { cols: ['kind', 'letter', 'label'], sourced: false },
-  parts: { cols: ['id', 'name', 'kind', 'area', 'what', 'detail', 'status', 'assumed', 'source'], sourced: true },
-  links: { cols: ['from', 'to', 'label', 'source'], sourced: true },
-  steps: { cols: ['n', 'title', 'text', 'parts', 'source'], sourced: true },
+  page: { cols: ['key', 'value'], sourced: false, optional: false },
+  sheets: { cols: ['id', 'title', 'lead', 'kind'], sourced: false, optional: true },
+  areas: { cols: ['id', 'name', 'short', 'owned'], sourced: false, optional: false },
+  kinds: { cols: ['kind', 'letter', 'label'], sourced: false, optional: false },
+  parts: { cols: ['id', 'name', 'kind', 'area', 'what', 'detail', 'status', 'assumed', 'source'], sourced: true, optional: false },
+  links: { cols: ['from', 'to', 'label', 'source'], sourced: true, optional: false },
+  steps: { cols: ['n', 'title', 'text', 'parts', 'source'], sourced: true, optional: false },
 })
 const NAMES = /** @type {(keyof typeof TABLES)[]} */ (Object.keys(TABLES))
 const STATUSES = ['built', 'in-progress', 'planned', 'outlook', 'removed']
+/** A drawing sheet has steps; the notes sheet closes the page. */
+const SHEET_KINDS = ['schematic', 'timeline', 'notes']
+/** A timeline date: a year, a month or a day. */
+const WHEN = /^\d{4}(-\d{2}(-\d{2})?)?$/
 const PAGE_KEYS = ['title', 'lead', 'lang', 'drawing', 'revision', 'date', 'status', 'source']
 const FLAGS = ['--check', '--verify-sources', '--page', '--list-checks']
 const ID = /^[a-z0-9][a-z0-9-]*$/
@@ -85,7 +97,7 @@ const sourceItems = (cell) => cell.split(';').map((s) => s.trim()).filter(Boolea
 /** @param {string} item @returns {boolean} true when the item is free text and not a link, a commit or a path */
 const isFreeText = (item) => !LINK.test(item) && !COMMIT.test(item) && !(PATH.test(item) && /[/.]/.test(item))
 
-/** @typedef {{ head: string[], rows: Record<string, string>[], raw: string }} Table */
+/** @typedef {{ head: string[], rows: Record<string, string>[], raw: string, absent?: boolean }} Table */
 /** @typedef {{ label: string, test: (text: string) => boolean }} Term */
 
 const args = process.argv.slice(2)
@@ -144,8 +156,8 @@ function findPage() {
 function readTable(name) {
   const file = join(DATA, `${name}.tsv`)
   if (!existsSync(file)) {
-    bad('files', `data/${name}.tsv`, 'missing')
-    return { head: [], rows: [], raw: '' }
+    if (!TABLES[name].optional) bad('files', `data/${name}.tsv`, 'missing')
+    return { head: [], rows: [], raw: '', absent: true }
   }
   const raw = readFileSync(file, 'utf8').replace(/\r\n/g, '\n').replace(/\n+$/, '')
   const lines = raw.split('\n')
@@ -170,6 +182,9 @@ function readTable(name) {
 
 const pagePath = findPage()
 const t = /** @type {Record<keyof typeof TABLES, Table>} */ (Object.fromEntries(NAMES.map((n) => [n, readTable(n)])))
+/** The tables this page has: every required one, and sheets.tsv when it exists. */
+const PRESENT = NAMES.filter((n) => !t[n].absent)
+const hasSheets = !t.sheets.absent
 const boundaryFile = join(DATA, 'boundary.txt')
 if (!existsSync(boundaryFile)) bad('files', 'data/boundary.txt', 'missing')
 stopIfBad()
@@ -220,19 +235,86 @@ for (const l of t.links.rows) {
   if (!l.label) bad('values', at('links', l), 'a link needs a label')
   if (l.status && !STATUSES.includes(l.status)) bad('values', at('links', l), `status is "${l.status}"; allowed: empty (as its two ends), ${STATUSES.join(', ')}`)
 }
-t.steps.rows.forEach((s, i) => {
-  if (s.n !== String(i + 1)) bad('steps', at('steps', s), `n is "${s.n}"; this row must be step ${i + 1}`)
-  if (!s.title || !s.text) bad('steps', at('steps', s), 'a step needs a title and a text')
-  const ids = s.parts.split(' ').filter(Boolean)
-  if (!ids.length) bad('steps', at('steps', s), 'no parts; name the parts of this step, or * for all')
-  if (s.parts !== '*') for (const id of ids) if (!partIds.has(id)) bad('refs', at('steps', s), `"${id}" is not a part`)
-})
+// ---- sheets, steps, reach, dates ----
+
+/**
+ * A drawing sheet: a schematic or a timeline, with steps. `group` is the column of parts.tsv that places
+ * each part in an area on this sheet. Without sheets.tsv the page has one schematic sheet that takes every step.
+ * @typedef {{ id: string, kind: string, group: string, row?: Record<string, string> }} Sheet
+ */
+if (hasSheets) uniqueIds('sheets', 'id')
+/** @type {Sheet[]} */
+const drawing = hasSheets
+  ? t.sheets.rows.filter((s) => s.kind === 'schematic' || s.kind === 'timeline').map((s) => ({ id: s.id, kind: s.kind, group: s.group || 'area', row: s }))
+  : [{ id: '', kind: 'schematic', group: 'area' }]
+if (hasSheets) {
+  for (const s of t.sheets.rows) {
+    if (!SHEET_KINDS.includes(s.kind)) bad('sheets', at('sheets', s), `kind is "${s.kind}"; allowed: ${SHEET_KINDS.join(', ')}`)
+    if (!s.title || !s.lead) bad('sheets', at('sheets', s), 'a sheet needs a title and a lead paragraph')
+    if (s.group && !t.parts.head.includes(s.group)) bad('sheets', at('sheets', s), `group "${s.group}" is not a column of parts.tsv`)
+  }
+  const notes = t.sheets.rows.filter((s) => s.kind === 'notes')
+  if (notes.length !== 1 || t.sheets.rows.at(-1)?.kind !== 'notes') bad('sheets', 'data/sheets.tsv', 'the last sheet, and only that one, has kind notes: the notes sheet closes the page')
+  if (!drawing.length) bad('sheets', 'data/sheets.tsv', 'no drawing sheet; add a sheet of kind schematic or timeline')
+  if (drawing.length > 1 && !t.steps.head.includes('sheet')) bad('sheets', 'data/steps.tsv:1', 'more than one sheet takes steps; add a column sheet before source that names the sheet of each step')
+}
+// A column other than area that places parts on a sheet holds area ids, like area does.
+for (const group of new Set(drawing.map((sh) => sh.group))) {
+  if (group === 'area' || !t.parts.head.includes(group)) continue
+  for (const p of t.parts.rows) if (p[group] && !areaIds.has(p[group])) bad('values', at('parts', p), `${group} "${p[group]}" is not in areas.tsv`)
+}
+
+/** @type {Map<string, Record<string, string>[]>} the steps of each drawing sheet, in table order */
+const stepsOf = new Map(drawing.map((sh) => [sh.id, /** @type {Record<string, string>[]} */ ([])]))
+for (const s of t.steps.rows) {
+  const id = hasSheets ? s.sheet || (drawing.length === 1 ? drawing[0].id : '') : ''
+  const list = stepsOf.get(id)
+  if (list) list.push(s)
+  else bad('sheets', at('steps', s), s.sheet ? `sheet "${s.sheet}" is not a schematic or timeline sheet of sheets.tsv` : 'no sheet; name the sheet of this step')
+}
+const partById = new Map(t.parts.rows.map((p) => [p.id, p]))
+/** Parts that some drawing sheet draws. A part on no sheet is in no parts list and no counter. */
+const drawn = new Set()
+for (const sh of drawing) {
+  const steps = stepsOf.get(sh.id) ?? []
+  const timeline = sh.kind === 'timeline'
+  if (sh.row && !steps.length) bad('sheets', at('sheets', sh.row), 'no step names this sheet')
+  /** On a timeline, a step names the parts that arrive at its date, and -id for a part that leaves. */
+  const arrived = new Set()
+  let last = ''
+  steps.forEach((s, i) => {
+    if (s.n !== String(i + 1)) bad('steps', at('steps', s), `n is "${s.n}"; this row must be step ${i + 1}${hasSheets ? ` of sheet "${sh.id}"` : ''}`)
+    if (!s.title || !s.text) bad('steps', at('steps', s), 'a step needs a title and a text')
+    const ids = s.parts.split(' ').filter(Boolean)
+    if (!ids.length) bad('steps', at('steps', s), 'no parts; name the parts of this step, or * for all')
+    if (s.parts === '*') {
+      if (timeline) bad('sheets', at('steps', s), 'a timeline step names the parts that arrive at its date; * is not allowed there')
+      else for (const p of t.parts.rows) if (p[sh.group]) drawn.add(p.id)
+    } else {
+      for (const token of ids) {
+        const leaves = token.startsWith('-')
+        const id = leaves ? token.slice(1) : token
+        if (!partIds.has(id)) bad('refs', at('steps', s), `"${id}" is not a part`)
+        else if (leaves && !timeline) bad('sheets', at('steps', s), `"${token}": only a step of a timeline names a part that leaves`)
+        else if (leaves && !arrived.has(id)) bad('sheets', at('steps', s), `"${id}" leaves before it arrived on this timeline`)
+        else if (!partById.get(id)?.[sh.group]) bad('sheets', at('steps', s), `"${id}" has no value in the column ${sh.group} of parts.tsv, which places the parts on sheet "${sh.id}"`)
+        else if (!leaves) { arrived.add(id); drawn.add(id) }
+      }
+    }
+    if (timeline) {
+      const when = s.when ?? ''
+      if (!WHEN.test(when)) bad('dates', at('steps', s), `when is "${when}"; a step of a timeline needs a date (YYYY, YYYY-MM or YYYY-MM-DD) in a column when of steps.tsv`)
+      else {
+        const full = when.padEnd(10, when.length === 4 ? '-01-01' : '-01')
+        if (full < last) bad('dates', at('steps', s), `${when} is before the date of the step above; a timeline goes forward in time`)
+        last = full
+      }
+    }
+  })
+}
 if (!t.steps.rows.length) bad('steps', 'data/steps.tsv', 'no steps; the page needs at least one state to show')
 // The parts list and the counters show the parts of the current step. A part in no step is drawn dimmed at every step and is in no list.
-if (t.steps.rows.length && !t.steps.rows.some((s) => s.parts === '*')) {
-  const stepped = new Set(t.steps.rows.flatMap((s) => s.parts.split(' ').filter(Boolean)))
-  for (const p of t.parts.rows) if (!stepped.has(p.id)) bad('reach', at('parts', p), `"${p.id}" is in no step; name it in a step, or add a step with * for all parts`)
-}
+if (t.steps.rows.length) for (const p of t.parts.rows) if (!drawn.has(p.id)) bad('reach', at('parts', p), `"${p.id}" is in no step; name it in a step, or add a step with * for all parts`)
 
 // ---- source, assumed ----
 
@@ -254,6 +336,20 @@ for (const key of PAGE_KEYS) if (!words.get(key)) bad('page', 'data/page.tsv', `
 if (words.get('date') && !/^\d{4}-\d{2}-\d{2}$/.test(words.get('date') ?? '')) bad('page', 'data/page.tsv', 'date must be YYYY-MM-DD, in every language')
 if (words.get('lang') && !/^[a-z]{2,3}(-[A-Za-z0-9]+)*$/.test(words.get('lang') ?? '')) bad('page', 'data/page.tsv', 'lang must be a language tag such as en or de-CH')
 
+// The page numbers its sheets. A typed "Sheet 2" points at another sheet once a sheet is added or moved.
+// The word is the page's own (sheet_word in page.tsv), so the check works in the page's language.
+const sheetWord = words.get('sheet_word')
+if (hasSheets && sheetWord) {
+  const typed = new RegExp(`(^|[^\\p{L}])${sheetWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+\\d`, 'iu')
+  for (const name of PRESENT) {
+    for (const r of t[name].rows) {
+      for (const col of t[name].head) {
+        if (col !== 'source' && typed.test(r[col] ?? '')) bad('sheet-number', at(name, r), `${col} names a sheet by its number; name it by its title, because the page numbers its sheets`)
+      }
+    }
+  }
+}
+
 let html = pagePath ? readFileSync(pagePath, 'utf8') : ''
 const pageName = pagePath ? relative(DIR, pagePath) : ''
 const blockRe = (/** @type {string} */ name) => new RegExp(`(<script type="text/tab-separated-values" id="tsv-${name}">)[\\s\\S]*?(</script>)`)
@@ -271,7 +367,8 @@ if (pagePath) {
     }
   }
   for (const key of used) if (!pageKeys.has(key)) bad('words', pageName, `the page uses the word "${key}", and page.tsv has no such key`)
-  for (const n of NAMES) if (!blockRe(n).test(html)) bad('blocks', pageName, `no block <script type="text/tab-separated-values" id="tsv-${n}">`)
+  for (const n of PRESENT) if (!blockRe(n).test(html)) bad('blocks', pageName, `no block <script type="text/tab-separated-values" id="tsv-${n}">`)
+  if (!hasSheets && blockRe('sheets').test(html)) bad('files', 'data/sheets.tsv', 'missing, and the page has a block for it (tsv-sheets); add the table, or remove the block for a page with one drawing sheet')
 }
 
 // ---- boundary ----
@@ -309,7 +406,7 @@ function readBoundary() {
   return terms
 }
 const terms = readBoundary()
-for (const name of NAMES) {
+for (const name of PRESENT) {
   for (const r of t[name].rows) {
     for (const col of t[name].head) {
       const hit = terms.find((term) => term.test(r[col] ?? ''))
@@ -400,7 +497,7 @@ const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>
 /** @param {string} page @returns {string} the page with every block and the title written from the tables */
 function embed(page) {
   let out = page
-  for (const n of NAMES) out = out.replace(blockRe(n), (_, a, b) => `${a}\n${t[n].raw}\n${b}`)
+  for (const n of PRESENT) out = out.replace(blockRe(n), (_, a, b) => `${a}\n${t[n].raw}\n${b}`)
   return out.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${escHtml(words.get('title') ?? '')}</title>`)
 }
 const built = pagePath && !problems.length ? embed(html) : html
@@ -410,8 +507,10 @@ if (checkOnly && pagePath && !problems.length && built !== html) {
 stopIfBad()
 
 const n = Object.fromEntries(NAMES.map((name) => [name, t[name].rows.length]))
-const ran = Object.keys(CHECKS).filter((id) => (id !== 'stale' || checkOnly) && (id !== 'sources' || repoArg))
-console.log(`ok: ${n.parts} parts, ${n.links} links, ${n.steps} steps, ${n.areas} areas; ${terms.length} boundary terms; ${ran.length} of ${Object.keys(CHECKS).length} checks ran`)
+const ran = Object.keys(CHECKS).filter((id) => (id !== 'stale' || checkOnly) && (id !== 'sources' || repoArg) && (id !== 'sheet-number' || (hasSheets && sheetWord)))
+// The sheet count is computed here and on the page, never typed.
+const sheetCount = hasSheets ? `; ${n.sheets} sheets (${drawing.map((sh) => `${sh.id}: ${sh.kind}, ${stepsOf.get(sh.id)?.length ?? 0} steps`).join('; ')}; notes)` : ''
+console.log(`ok: ${n.parts} parts, ${n.links} links, ${n.steps} steps, ${n.areas} areas${sheetCount}; ${terms.length} boundary terms; ${ran.length} of ${Object.keys(CHECKS).length} checks ran`)
 if (verified) console.log(`sources: ${verified.paths} paths and ${verified.commits} commits found in ${repoArg}; not checked: ${verified.links} links, ${verified.words} sources in words, ${verified.labels} revision labels`)
 else console.log('sources: not verified against a repository (run with --verify-sources <repo>)')
 if (checkOnly) process.exit(0)

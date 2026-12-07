@@ -6,9 +6,10 @@
 <link rel="icon" href="data:,"><!-- no request for a favicon: the page loads nothing but itself -->
 <title>Mail-order shop</title>
 <style>
-/* A drawing set: a title block, sheet 1 (one schematic with a state per step), sheet 2 (notes).
-   Light is datasheet paper with blue ink; dark is a blueprint. Every colour is a token, because the
-   two surfaces need different values. Nothing here loads from another host. */
+/* A drawing set: a title block, an index of the sheets, one sheet per question a reader brings (each a
+   drawing with a state per step and a card that tells the step in words), and the notes sheet last.
+   The sheets come from data/sheets.tsv. Light is datasheet paper with blue ink; dark is a blueprint.
+   Every colour is a token, because the two surfaces need different values. Nothing here loads from another host. */
 :root {
   --bg: #e7ecee; --sheet: #f7f8f5; --chip: #ffffff;
   --ink: #14324f; --ink2: #46607a; --ink3: #5d7387; --line: #b1c0cc; --rule: #d6dee4; --ghost: #7b8fa2;
@@ -70,6 +71,16 @@ h1 { font: 600 clamp(40px, 8vw, 84px)/.92 var(--f-display); font-stretch: conden
 .tb-cells dd { margin: 2px 0 0; font: 500 13.5px var(--f-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .tb-cells dd.status { color: var(--accent); }
 
+/* page bar: the index of the sheets, and the switches that act on every sheet */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; padding: 8px 14px; border: 1.5px solid var(--ink); background: var(--sheet); }
+.bar > * { min-width: 0; }
+.idx-k { font: 500 10.5px var(--f-mono); letter-spacing: .12em; color: var(--ink3); text-transform: uppercase; }
+.idx { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; flex: 1 1 480px; }
+.idx a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 12px 4px 10px; border: 1px solid var(--line); background: var(--chip); text-decoration: none; font: 500 14px/1.2 var(--f-body); }
+.idx a b { font: 500 11px var(--f-mono); color: var(--ink2); }
+.idx a:hover { border-color: var(--ink); }
+.bar .tog-row { display: flex; flex-wrap: wrap; gap: 8px 10px; }
+
 /* sheets */
 .sheet { background: var(--sheet); border: 1.5px solid var(--ink); min-width: 0; }
 .sheet-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; padding: 14px 18px 12px; border-bottom: 1px solid var(--ink); }
@@ -78,13 +89,12 @@ h2 { font: 600 30px/1 var(--f-display); font-stretch: condensed; letter-spacing:
 .sheet-h p { flex: 1 1 320px; margin: 0; color: var(--ink2); max-width: 70ch; font-size: 14.5px; text-wrap: pretty; }
 
 /* step control */
-.stepbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 12px; align-items: stretch; padding: 16px 18px 6px; }
+.stepbar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 10px 12px; align-items: stretch; padding: 16px 18px 10px; }
 .step { min-width: 44px; min-height: 44px; border: 1px solid var(--ink); background: var(--chip); cursor: pointer; font: 500 15px var(--f-mono); }
 .step:disabled { opacity: .35; cursor: default; }
 .ticks { display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 4px; list-style: none; margin: 0; padding: 0; }
 .ticks button { width: 100%; height: 100%; min-height: 44px; border: 1px solid var(--line); background: transparent; cursor: pointer; padding: 4px 2px; font: 600 17px var(--f-display); }
 .ticks button[aria-current="step"] { border-color: var(--accent); background: var(--sel); box-shadow: inset 0 -3px 0 var(--accent); }
-.tog-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
 .tog { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px 6px 10px; border: 1px solid var(--ink);
   background: var(--chip); cursor: pointer; font: 500 14px var(--f-body); text-align: left; }
 .tog-sw { flex: none; width: 32px; height: 18px; border: 1px solid var(--ink); position: relative; }
@@ -92,7 +102,19 @@ h2 { font: 600 30px/1 var(--f-display); font-stretch: condensed; letter-spacing:
 .tog[aria-pressed="true"] .tog-sw::after { transform: translateX(14px); background: var(--accent); }
 .tog[aria-pressed="true"] { border-color: var(--accent); }
 .tog kbd { font: 400 11px var(--f-mono); color: var(--ink2); border: 1px solid var(--line); padding: 0 4px; }
-.cap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; padding: 10px 18px 14px; border-bottom: 1px solid var(--rule); }
+/* The stage: the step card beside the drawing on a wide screen, above it on a narrow one.
+   The card tells the step in words and names its parts, so it reads without the drawing. */
+.stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "cap" "fig"; border-top: 1px solid var(--rule); }
+.stage > .cap { grid-area: cap; }
+.stage > .fig { grid-area: fig; min-width: 0; }
+@media (min-width: 1120px) {
+  .stage { grid-template-columns: minmax(0, 1fr) 320px; grid-template-areas: "fig cap"; }
+  .stage > .cap { grid-template-columns: minmax(0, 1fr); align-content: start; border-bottom: 0; border-left: 1px solid var(--rule);
+    position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; padding-top: 14px; }
+  .stage .cap-n { justify-content: start; }
+  .stage .cap-n div { text-align: left; }
+}
+.cap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; padding: 10px 18px 14px; border-bottom: 1px solid var(--rule); background: var(--sheet); }
 .cap-k { font: 500 11px var(--f-mono); letter-spacing: .1em; color: var(--ink2); text-transform: uppercase; }
 .cap h3 { font: 600 24px/1.05 var(--f-display); font-stretch: condensed; margin: 2px 0 6px; text-wrap: balance; }
 .cap p { margin: 0; max-width: 72ch; font-size: 15px; text-wrap: pretty; }
@@ -101,6 +123,14 @@ h2 { font: 600 30px/1 var(--f-display); font-stretch: condensed; letter-spacing:
 .cap-n b { font: 600 30px/1 var(--f-display); font-variant-numeric: tabular-nums; }
 .cap-n span { font: 400 10px var(--f-mono); letter-spacing: .08em; color: var(--ink2); text-transform: uppercase; }
 .cap-n .pl b { color: var(--accent); }
+.cap-list h4 { font: 500 10px var(--f-mono); letter-spacing: .12em; color: var(--ink3); margin: 12px 0 6px; text-transform: uppercase; }
+.cap-list ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cap-list button { min-height: 36px; padding: 3px 9px; border: 1px solid var(--line); background: var(--chip); cursor: pointer; font: 500 13px/1.2 var(--f-body); text-align: left; }
+.cap-list button b { font: 500 11px var(--f-mono); color: var(--ink2); margin-right: 5px; }
+.cap-list button.sel { border-color: var(--accent); background: var(--sel); }
+.cap-list .lv span { text-decoration: line-through; }
+.cap-list p { margin: 12px 0 0; font-size: 13.5px; color: var(--ink2); }
+.cap .src { margin-top: 10px; }
 
 /* schematic */
 .fig { margin: 0; }
@@ -166,6 +196,28 @@ svg .flag.pl path { stroke-dasharray: 3 2; }
 svg .flag .fc { font: 500 9px var(--f-mono); fill: var(--ink); letter-spacing: .04em; }
 svg .flag .fl { font: 400 10px var(--f-mono); fill: var(--ink2); }
 
+/* timeline: a ruler on one scale, and the drawing as it stood at the date of the step */
+.rulerbox svg { display: block; max-width: 100%; height: auto; }
+svg .rl { stroke: var(--ink); stroke-width: 1.25; }
+svg .rt { stroke: var(--ink); stroke-width: 1; }
+svg .rtl { font: 500 10px var(--f-mono); fill: var(--ink2); }
+svg .rm { cursor: pointer; }
+svg .rm .rs { stroke: var(--ink2); stroke-width: 1; }
+svg .rm circle { fill: var(--sheet); stroke: var(--ink); stroke-width: 1.25; }
+svg .rm text { font: 600 12px var(--f-display); fill: var(--ink); }
+svg .rm.past circle { fill: var(--rule); }
+svg .rm.cur circle { fill: var(--accent); stroke: var(--accent); }
+svg .rm.cur text { fill: var(--sheet); }
+svg .chip .sk2 { stroke: var(--ink); stroke-width: 1.2; visibility: hidden; }
+svg .chip.later { opacity: .12; }
+svg .chip.gone { opacity: .5; }
+svg .chip.gone .sk2 { visibility: visible; }
+/* A part removed since looks as it was while it existed. */
+svg .chip.was .b { fill: var(--chip); stroke: var(--ink); stroke-width: 1; stroke-dasharray: none; }
+svg .chip.was .nm, svg .chip.was .rf { fill: var(--ink); }
+svg .chip.was .tg, svg .chip.was .sk { visibility: hidden; }
+svg .chip.new .b { stroke: var(--accent); stroke-width: 3; stroke-dasharray: none; }
+
 /* parts list */
 .bom { border-top: 1px solid var(--ink); }
 .bom summary { cursor: pointer; padding: 14px 18px; font: 600 16px var(--f-display); font-stretch: condensed; letter-spacing: .06em; text-transform: uppercase; }
@@ -187,7 +239,7 @@ tr.sel td.r button { border-color: var(--accent); }
 .notes p { margin: 0; max-width: 70ch; }
 .notes ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .notes li button, .card ul button, .card dd button { border: 0; background: none; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; text-align: left; }
-.notes .src, .card .src { font: 400 11px var(--f-mono); color: var(--ink3); overflow-wrap: anywhere; }
+.notes .src, .card .src, .cap .src { font: 400 11px var(--f-mono); color: var(--ink3); overflow-wrap: anywhere; }
 
 /* part card */
 .card { position: fixed; right: 20px; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); width: min(380px, calc(100vw - 32px));
@@ -208,11 +260,14 @@ tr.sel td.r button { border-color: var(--accent); }
 .card .src { margin: 0; }
 noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); background: var(--sheet); }
 
+/* The patterns and the arrowhead are defined once and used by every drawing. */
+svg.defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
 @media (max-width: 720px) {
   /* On a phone the step numbers get a row of their own, so each stays wide enough for a finger. */
-  .stepbar { grid-template-columns: 1fr 1fr; }
+  .stepbar { grid-template-columns: 1fr 1fr auto; }
   .ticks { grid-column: 1 / -1; order: 3; }
-  .tog-row { order: 4; }
+  .bar { padding-inline: 10px; }
   .tb { grid-template-columns: minmax(0, 1fr); }
   .tb-main { border-right: 0; border-bottom: 1px solid var(--ink); padding: 16px 14px 14px; }
   .cap { grid-template-columns: minmax(0, 1fr); }
@@ -230,6 +285,10 @@ noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); 
 </style>
 </head>
 <body>
+<svg class="defs" aria-hidden="true" focusable="false"><defs>
+  <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hl" x1="0" y1="0" x2="0" y2="7"/></pattern>
+  <marker id="mk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L8,4 L0,8 z"/></marker>
+</defs></svg>
 <div class="wrap">
   <header class="tb">
     <div class="tb-main">
@@ -241,72 +300,91 @@ noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); 
       <div><dt data-w="tb_drawing"></dt><dd data-w="drawing"></dd></div>
       <div><dt data-w="tb_revision"></dt><dd data-w="revision"></dd></div>
       <div><dt data-w="tb_date"></dt><dd data-w="date"></dd></div>
-      <div><dt data-w="tb_parts"></dt><dd id="tb-parts"></dd></div>
+      <div><dt data-w="tb_sheets"></dt><dd id="tb-sheets"></dd></div>
+      <div class="wide"><dt data-w="tb_parts"></dt><dd id="tb-parts"></dd></div>
       <div class="wide"><dt data-w="tb_status"></dt><dd class="status" data-w="status"></dd></div>
       <div class="wide"><dt data-w="tb_source"></dt><dd data-w="source"></dd></div>
     </dl>
   </header>
 
-  <noscript><p>This page draws its schematic with a script. Without scripts, read the tables in the page source: they hold every fact the page shows.</p></noscript>
+  <nav class="bar" aria-labelledby="idx-k">
+    <span class="idx-k" id="idx-k" data-w="index"></span>
+    <ol class="idx" id="idx"></ol>
+    <div class="tog-row">
+      <button class="tog" id="st-hide" type="button" aria-pressed="false"><span class="tog-sw" aria-hidden="true"></span><span data-w="hide"></span> <kbd>H</kbd></button>
+      <button class="tog" id="st-theme" type="button"><span id="st-theme-t"></span></button>
+    </div>
+  </nav>
 
-  <section class="sheet" id="sheet-1" aria-labelledby="h-1">
+  <noscript><p>This page draws its sheets with a script. Without scripts, read the tables in the page source: they hold every fact the page shows.</p></noscript>
+
+  <!-- One section per row of sheets.tsv, made from the two templates below. -->
+  <div id="sheets" style="display: contents"></div>
+</div>
+
+<!-- A drawing sheet: a schematic or a timeline. The step card sits beside the drawing on a wide screen and above it on a phone. -->
+<template id="t-drawing">
+  <section class="sheet">
     <div class="sheet-h">
       <span class="sheet-no"></span>
-      <h2 id="h-1" data-w="sheet1_title"></h2>
-      <p data-w="sheet1_lead"></p>
+      <h2></h2>
+      <p class="lead"></p>
     </div>
     <div class="stepbar">
-      <button class="step" id="st-prev" type="button" data-w-aria="prev">&#x2190;</button>
-      <ol class="ticks" id="st-ticks"></ol>
-      <button class="step" id="st-next" type="button" data-w-aria="next">&#x2192;</button>
-      <div class="tog-row">
-        <button class="tog" id="st-play" type="button" aria-pressed="false"><span id="st-play-t"></span></button>
-        <button class="tog" id="st-hide" type="button" aria-pressed="false"><span class="tog-sw" aria-hidden="true"></span><span data-w="hide"></span> <kbd>H</kbd></button>
-        <button class="tog" id="st-theme" type="button"><span id="st-theme-t"></span></button>
-      </div>
+      <button class="step prev" type="button" data-w-aria="prev">&#x2190;</button>
+      <ol class="ticks"></ol>
+      <button class="step next" type="button" data-w-aria="next">&#x2192;</button>
+      <button class="tog play" type="button" aria-pressed="false"><span class="play-t"></span></button>
     </div>
-    <div class="cap" aria-live="polite">
-      <div>
-        <div class="cap-k" id="cap-k"></div>
-        <h3 id="cap-t"></h3>
-        <p id="cap-p"></p>
-        <p class="src" id="cap-s"></p>
+    <div class="stage">
+      <div class="cap" aria-live="polite">
+        <div>
+          <div class="cap-k"></div>
+          <h3 class="cap-t"></h3>
+          <p class="cap-p"></p>
+          <div class="cap-list"></div>
+          <p class="src cap-s"></p>
+        </div>
+        <div class="cap-n">
+          <div class="n1"><b></b><span></span></div>
+          <div class="n2"><b></b><span></span></div>
+          <div class="n3 pl"><b></b><span></span></div>
+        </div>
       </div>
-      <div class="cap-n">
-        <div><b id="n-focus"></b><span data-w="count_focus"></span></div>
-        <div><b id="n-exist"></b><span data-w="count_exist"></span></div>
-        <div class="pl"><b id="n-planned"></b><span data-w="count_planned"></span></div>
-      </div>
+      <figure class="fig">
+        <div class="rulerbox" hidden></div>
+        <div class="svgbox"></div>
+        <figcaption></figcaption>
+      </figure>
     </div>
-    <figure class="fig">
-      <div class="svgbox" id="schem"></div>
-      <figcaption data-w="caption"></figcaption>
-    </figure>
     <div class="legend">
-      <div><h4 data-w="legend_designators"></h4><dl id="lg-kinds"></dl></div>
-      <div><h4 data-w="legend_status"></h4><dl id="lg-status"></dl></div>
+      <div><h4 data-w="legend_designators"></h4><dl class="lg-kinds"></dl></div>
+      <div><h4 data-w="legend_status"></h4><dl class="lg-status"></dl></div>
       <div><h4 data-w="legend_lines"></h4><dl>
         <dt><span class="sw ln"></span></dt><dd data-w="line_wire"></dd>
         <dt class="lg-pl"><span class="sw ln pl"></span></dt><dd class="lg-pl" data-w="line_planned"></dd>
         <dt><span class="sw fl"></span></dt><dd data-w="line_flag"></dd>
       </dl></div>
     </div>
-    <details class="bom" id="bom" open>
-      <summary><b data-w="parts_list"></b><span id="bom-n"></span></summary>
+    <details class="bom">
+      <summary><b data-w="parts_list"></b><span class="bom-n"></span></summary>
       <div class="tablebox">
         <table>
           <thead><tr><th data-w="th_ref"></th><th data-w="th_part"></th><th data-w="th_kind"></th><th data-w="th_area"></th><th data-w="th_status"></th><th data-w="th_source"></th></tr></thead>
-          <tbody id="bom-body"></tbody>
+          <tbody></tbody>
         </table>
       </div>
     </details>
   </section>
+</template>
 
-  <section class="sheet" id="sheet-2" aria-labelledby="h-2">
+<!-- The notes sheet closes the page. -->
+<template id="t-notes">
+  <section class="sheet">
     <div class="sheet-h">
       <span class="sheet-no"></span>
-      <h2 id="h-2" data-w="sheet2_title"></h2>
-      <p data-w="sheet2_lead"></p>
+      <h2></h2>
+      <p class="lead"></p>
     </div>
     <div class="notes">
       <div><h3 data-w="notes_made_h"></h3><p><span id="note-n"></span> <span data-w="notes_made"></span></p></div>
@@ -316,20 +394,20 @@ noscript p { margin: 0; padding: 14px 18px; border: 1.5px solid var(--removed); 
       <div><h3 data-w="notes_left_h"></h3><p data-w="notes_left"></p></div>
     </div>
   </section>
-</div>
+</template>
 
 <aside class="card" id="card" hidden tabindex="-1" aria-labelledby="card-t">
   <div class="card-h"><span class="r" id="card-r"></span><button class="card-x" id="card-x" type="button" data-w="close"></button></div>
   <div id="card-b"></div>
 </aside>
 
-<!-- The six blocks below are written by build.mjs from data/*.tsv. Do not edit them by hand. -->
+<!-- The blocks below are written by build.mjs from data/*.tsv. Do not edit them by hand. -->
 <script type="text/tab-separated-values" id="tsv-page">
 key	value
 title	Mail-order shop
 kicker	System drawing · an invented example
 lang	en
-lead	A small shop that sells by post: a storefront, an order desk, a warehouse and two outside services. Sheet 1 shows the parts and follows one order through them. Sheet 2 says what the page is made from and what does not exist yet.
+lead	A small shop that sells by post: a storefront, an order desk, a warehouse and two outside services. Each sheet answers one question about it: what it is made of, how one order moves through it, how it grew and where its parts run. The notes at the end say what the page is made from and what does not exist yet.
 drawing	SHOP-01
 revision	1
 date	2026-12-04
@@ -339,14 +417,16 @@ tb_drawing	Drawing
 tb_revision	Revision
 tb_date	Date
 tb_parts	Parts
+tb_sheets	Sheets
 tb_status	Status
 tb_source	Source
 sheet_word	Sheet
 step_word	Step
-sheet1_title	Schematic
-sheet1_lead	Each block is one part of the shop. Press the arrow buttons, tap a step number or use the arrow keys to follow one order. Tap a part to read what it does, what it talks to and where that fact comes from.
-sheet2_title	Notes
-sheet2_lead	What this page is made from, which parts are only planned, what was assumed and what was left out. Read this before you rely on a detail.
+index	Sheets
+step_parts	In this step
+all_parts	every part of this sheet
+arrived	came at this date
+left	left at this date
 prev	Previous step
 next	Next step
 play	Play the steps
@@ -359,7 +439,10 @@ theme_dark	blueprint
 count_focus	parts in this step
 count_exist	exist today
 count_planned	not built yet
+count_present	parts at this date
+count_new	new at this date
 caption	How to read the drawing: a box is an area of the shop, with a zone reference from the frame (A1, B2). A block is one part; the letter of its designator is its kind and the number counts the parts of that kind. An arrow joins two areas that are neighbours on the sheet and carries the labels of the messages between them. A flag at the foot of a box names an area that is not a neighbour. A hatched box is an area the shop uses but does not own. A label in [brackets] belongs to a link that does not exist today: it is planned, or it was removed.
+caption_time	How to read the timeline: the ruler runs from the first date to the last on one scale, with a tick for each year; each numbered mark is a step. The drawing under it holds the parts that existed at the date of the step. A block with a thick outline came at that date, a faint block came later, and a block that is struck through had left. Boxes, wires and flags read as on the other drawings.
 legend_designators	Designators
 legend_status	Status of a part
 legend_lines	Lines
@@ -396,10 +479,19 @@ notes_left_h	Left out on purpose
 notes_left	Customer names, prices, the names of the two outside services, and every address of a machine.
 none	None.
 </script>
+<script type="text/tab-separated-values" id="tsv-sheets">
+id	title	lead	group	kind
+parts	What the shop is made of	Each block is one part of the shop, in the area where it does its job. Press the arrow buttons, tap a step number or use the arrow keys to go through the areas one at a time; the card beside the drawing tells each step in words. Tap a part to read what it does, what it talks to and where that fact comes from.		schematic
+order	One order, from basket to parcel	The parts that handle one order, in the order in which the order reaches them. A lit block acts at this step; the card names it and says what it does.		schematic
+growth	How the shop grew	The shop was not built at once. The ruler shows the dates on one scale. At each step the drawing holds the parts that existed at that date: the parts that came then have a thick outline, and a part that had left is struck through.		timeline
+runs	Where each part runs	The same parts again, grouped by the place where they run instead of by their job. This is the view for whoever keeps the machines going.	runs	schematic
+notes	Notes	What this page is made from, which parts are only planned, what was assumed and what was left out. Read this before you rely on a detail.		notes
+</script>
 <script type="text/tab-separated-values" id="tsv-areas">
 id	name	short	owned
 front	Storefront	FRONT	yes
 orders	Orders	ORDERS	yes
+server	Shop server	SERVER	yes
 outside	Outside services	OUTSIDE	no
 warehouse	Warehouse	WAREHOUSE	yes
 </script>
@@ -413,21 +505,21 @@ station	W	work station (a person does this)
 external	X	outside part (used, not owned)
 </script>
 <script type="text/tab-separated-values" id="tsv-parts">
-id	name	kind	area	what	detail	status	assumed	source
-catalogue	Catalogue pages	page	front	The pages where a customer looks at the goods and their prices.	Static pages, rebuilt when a price or a description changes. They hold no customer data.	built		shop/catalogue/build.py:12
-basket	Basket and checkout	service	front	Keeps what the customer wants to buy and takes the delivery address.	Holds the basket in a signed cookie for 14 days. Asks the stock ledger before it lets the customer pay.	built		shop/basket/checkout.py:88
-tracking-page	Parcel tracking page	page	front	Will show the customer where the parcel is, without a visit to the carrier's site.	Planned for the autumn release. Reads the order database and the carrier's status feed.	planned		plans/tracking-page.md@r3
-paper-form	Paper order form	page	front	The printed form that customers posted before the shop had a checkout.	Withdrawn when the checkout had run for one year. Orders from old forms are typed in by hand.	removed		docs/history.md:31
-order-service	Order service	service	orders	Turns a paid basket into an order and tells every other part about it.	The only part that writes orders. It reserves the items, saves the order and asks for the confirmation mail in one transaction.	built		shop/orders/service.py:40
-order-store	Order database	store	orders	The record of every order and its state, from paid to delivered.	One table per order and one per order line. Nothing is deleted; a cancelled order keeps its row.	built		shop/orders/schema.sql:1
-stock-ledger	Stock ledger	store	orders	Says how many of each item are on the shelf and how many are reserved.	A reservation lowers the free count at once. The shelf count changes only when a parcel is packed.	built		shop/stock/ledger.py:19
-mailer	Mail sender	service	orders	Sends the confirmation and the dispatch note to the customer.	Sends through the shop's own mail account. A failed mail is tried again three times, then listed for the staff.	built		shop/mail/send.py:55
-returns-desk	Returns desk	service	orders	Will record a parcel that comes back and put its items on the shelf again.	Proposed in the returns plan. Today a return is a note in a spreadsheet and a manual stock correction.	planned	The plan does not say who pays the return postage; the page assumes the shop does.	plans/returns.md@r2
-pick-list	Pick-list job	job	warehouse	Prints the list of items to take from the shelves for the open orders.	Runs every 30 minutes in opening hours. Reads every paid order that is not packed yet and sorts the lines by shelf.	built	The interval of 30 minutes is not in the repository; the warehouse lead reported it.	ops/cron/pick-list.cron:3
-packing	Packing bench	station	warehouse	Where a person packs the items, prints the label and marks the order as shipped.	One bench with a label printer and a scanner. The scan of the label is what marks the order as shipped.	built		docs/warehouse.md:14
-stock-sync	Stock count sync	job	warehouse	Brings the hand count of the shelves into the stock ledger each week.	In progress: the import works for one of the three shelf rows. The other two are still corrected by hand.	in-progress		shop/stock/sync.py:7; plans/stock-count.md@r1
-payment	Payment provider	external	outside	Takes the customer's money and tells the shop when the payment is done.	An outside service. The shop never sees the card number; it gets a payment id and a paid notice.	built		shop/basket/pay.py:23
-carrier	Parcel carrier	external	outside	Collects the parcels each afternoon and delivers them.	An outside service. It gives each parcel a number at the packing bench and reports the parcel's status.	built		docs/warehouse.md:40
+id	name	kind	area	what	detail	status	assumed	runs	source
+catalogue	Catalogue pages	page	front	The pages where a customer looks at the goods and their prices.	Static pages, rebuilt when a price or a description changes. They hold no customer data.	built		server	shop/catalogue/build.py:12
+basket	Basket and checkout	service	front	Keeps what the customer wants to buy and takes the delivery address.	Holds the basket in a signed cookie for 14 days. Asks the stock ledger before it lets the customer pay.	built		server	shop/basket/checkout.py:88
+tracking-page	Parcel tracking page	page	front	Will show the customer where the parcel is, without a visit to the carrier's site.	Planned for the autumn release. Reads the order database and the carrier's status feed.	planned		server	plans/tracking-page.md@r3
+paper-form	Paper order form	page	front	The printed form that customers posted before the shop had a checkout.	Withdrawn when the checkout had run for one year. Orders from old forms are typed in by hand.	removed			docs/history.md:31
+order-service	Order service	service	orders	Turns a paid basket into an order and tells every other part about it.	The only part that writes orders. It reserves the items, saves the order and asks for the confirmation mail in one transaction.	built		server	shop/orders/service.py:40
+order-store	Order database	store	orders	The record of every order and its state, from paid to delivered.	One table per order and one per order line. Nothing is deleted; a cancelled order keeps its row.	built		server	shop/orders/schema.sql:1
+stock-ledger	Stock ledger	store	orders	Says how many of each item are on the shelf and how many are reserved.	A reservation lowers the free count at once. The shelf count changes only when a parcel is packed.	built		server	shop/stock/ledger.py:19
+mailer	Mail sender	service	orders	Sends the confirmation and the dispatch note to the customer.	Sends through the shop's own mail account. A failed mail is tried again three times, then listed for the staff.	built		server	shop/mail/send.py:55
+returns-desk	Returns desk	service	orders	Will record a parcel that comes back and put its items on the shelf again.	Proposed in the returns plan. Today a return is a note in a spreadsheet and a manual stock correction.	planned	The plan does not say who pays the return postage; the page assumes the shop does.	server	plans/returns.md@r2
+pick-list	Pick-list job	job	warehouse	Prints the list of items to take from the shelves for the open orders.	Runs every 30 minutes in opening hours. Reads every paid order that is not packed yet and sorts the lines by shelf.	built	The interval of 30 minutes is not in the repository; the warehouse lead reported it.	warehouse	ops/cron/pick-list.cron:3
+packing	Packing bench	station	warehouse	Where a person packs the items, prints the label and marks the order as shipped.	One bench with a label printer and a scanner. The scan of the label is what marks the order as shipped.	built		warehouse	docs/warehouse.md:14
+stock-sync	Stock count sync	job	warehouse	Brings the hand count of the shelves into the stock ledger each week.	In progress: the import works for one of the three shelf rows. The other two are still corrected by hand.	in-progress		warehouse	shop/stock/sync.py:7; plans/stock-count.md@r1
+payment	Payment provider	external	outside	Takes the customer's money and tells the shop when the payment is done.	An outside service. The shop never sees the card number; it gets a payment id and a paid notice.	built		outside	shop/basket/pay.py:23
+carrier	Parcel carrier	external	outside	Collects the parcels each afternoon and delivers them.	An outside service. It gives each parcel a number at the packing bench and reports the parcel's status.	built		outside	docs/warehouse.md:40
 </script>
 <script type="text/tab-separated-values" id="tsv-links">
 from	to	label	source
@@ -452,47 +544,64 @@ returns-desk	stock-ledger	items back	plans/returns.md@r2
 paper-form	order-service	posted order	docs/history.md:31
 </script>
 <script type="text/tab-separated-values" id="tsv-steps">
-n	title	text	parts	source
-1	The whole shop	Every part of the shop on one sheet, and the lines between its areas. Parts with a dashed outline are planned and do not exist yet. Step forward to follow one order from the basket to the parcel.	*	docs/overview.md:1
-2	A customer fills the basket	The customer picks goods on the catalogue pages. The basket asks the stock ledger if each item is on the shelf before it lets the customer go on to pay.	catalogue basket stock-ledger	shop/basket/checkout.py:88
-3	The customer pays	The basket sends the customer to the payment provider. The shop does not see the card. When the money is taken, the provider sends a paid notice to the order service.	basket payment order-service	shop/basket/pay.py:23
-4	The order is recorded	The order service does three things together: it reserves the items in the stock ledger, saves the order, and asks the mail sender for the confirmation.	order-service stock-ledger order-store mailer	shop/orders/service.py:40
-5	Pick and pack	The pick-list job prints the open orders, sorted by shelf. At the packing bench a person packs the items and prints the label. The scan of the label marks the order as shipped and takes the items off the stock ledger.	order-store pick-list packing stock-ledger order-service	docs/warehouse.md:14
-6	The parcel leaves	The carrier collects the parcel, and the mail sender sends the dispatch note. Today the customer follows the parcel on the carrier's site. The planned tracking page will show it in the shop.	packing carrier order-service mailer tracking-page	docs/warehouse.md:40; plans/tracking-page.md@r3
+sheet	n	title	text	parts	when	source
+parts	1	The whole shop	Every part of the shop on one sheet, and the lines between its areas. Parts with a dashed outline are planned and do not exist yet. Step forward to go through the areas one at a time.	*		docs/overview.md:1
+parts	2	The storefront	What the customer sees and uses: the catalogue pages and the basket with its checkout. The paper order form came first and is withdrawn; the parcel tracking page is planned.	catalogue basket tracking-page paper-form		docs/overview.md:8
+parts	3	Orders	The middle of the shop. The order service is the only part that writes orders: it keeps them in the order database, reserves the goods in the stock ledger and asks the mail sender to write to the customer. A returns desk is planned.	order-service order-store stock-ledger mailer returns-desk		docs/overview.md:15; shop/orders/service.py:40
+parts	4	The warehouse	Where the goods leave the shelf. A job prints the pick list, a person packs at the bench, and a sync that brings the weekly hand count into the stock ledger is half done.	pick-list packing stock-sync		docs/warehouse.md:1
+parts	5	Outside services	Two services that the shop uses and does not own: the payment provider and the parcel carrier. They are hatched on every sheet.	payment carrier		docs/overview.md:22
+order	1	A customer fills the basket	The customer picks goods on the catalogue pages. The basket asks the stock ledger if each item is on the shelf before it lets the customer go on to pay.	catalogue basket stock-ledger		shop/basket/checkout.py:88
+order	2	The customer pays	The basket sends the customer to the payment provider. The shop does not see the card. When the money is taken, the provider sends a paid notice to the order service.	basket payment order-service		shop/basket/pay.py:23
+order	3	The order is recorded	The order service does three things together: it reserves the items in the stock ledger, saves the order, and asks the mail sender for the confirmation.	order-service stock-ledger order-store mailer		shop/orders/service.py:40
+order	4	Pick and pack	The pick-list job prints the open orders, sorted by shelf. At the packing bench a person packs the items and prints the label. The scan of the label marks the order as shipped and takes the items off the stock ledger.	order-store pick-list packing stock-ledger order-service		docs/warehouse.md:14
+order	5	The parcel leaves	The carrier collects the parcel, and the mail sender sends the dispatch note. Today the customer follows the parcel on the carrier's site. The planned tracking page will show it in the shop.	packing carrier order-service mailer tracking-page		docs/warehouse.md:40; plans/tracking-page.md@r3
+growth	1	Orders by post	The shop starts with a printed order form. Staff type each posted order into the order database, pack it at the bench and hand the parcel to the carrier.	paper-form order-store packing carrier	2019-03	docs/history.md:5
+growth	2	The checkout opens	The catalogue goes online with a basket and a checkout. The payment provider takes the money, and the order service, the stock ledger and the mail sender take over the typing and the letters.	catalogue basket payment order-service stock-ledger mailer	2021-05	docs/history.md:12
+growth	3	The paper form is withdrawn	After a year of the checkout the printed form is withdrawn. Orders on old forms that still arrive are typed in by hand.	-paper-form	2022-06	docs/history.md:31
+growth	4	Pick lists by the clock	A job now prints the pick list of the open orders, sorted by shelf, instead of a person writing it.	pick-list	2024-02	docs/history.md:40
+growth	5	The stock count sync starts	Work starts on the weekly import of the hand count; one of the three shelf rows is done. The tracking page and the returns desk are planned and have no date yet, so they are not on this sheet.	stock-sync	2026-11	docs/history.md:52; plans/stock-count.md@r1
+runs	1	Three places	The same parts, grouped by where they run: on the shop's own server, in the warehouse, and at the two outside services. The paper order form was printed and ran nowhere, so it is not drawn here.	*		docs/hosting.md:1
+runs	2	The shop server	One rented server runs every program and store of the shop. The catalogue pages are files that it sends to the customer's browser. The two planned parts will run here too.	catalogue basket tracking-page order-service order-store stock-ledger mailer returns-desk		docs/hosting.md:4
+runs	3	The warehouse	The pick-list job and the stock count sync run on the computer in the warehouse office. Packing is done by a person at the bench.	pick-list packing stock-sync		docs/hosting.md:12; docs/warehouse.md:14
+runs	4	Outside	The payment provider and the carrier run on their own systems. The shop reaches them over the internet.	payment carrier		docs/hosting.md:20
 </script>
 
 <script>
 (() => {
   'use strict';
-  const $ = (s) => document.querySelector(s);
+  const $ = (s, root) => (root || document).querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // A table that the page does not carry (sheets.tsv on a page made before it existed) reads as null.
   const tsv = (id) => {
-    const lines = document.getElementById('tsv-' + id).textContent.trim().split('\n');
+    const el = document.getElementById('tsv-' + id);
+    if (!el) return null;
+    const lines = el.textContent.trim().split('\n');
     const head = lines[0].split('\t');
     return lines.slice(1).map((l) => { const r = l.split('\t'); return Object.fromEntries(head.map((h, i) => [h, (r[i] || '').trim()])); });
   };
   const WORDS = new Map(tsv('page').map((r) => [r.key, r.value]));
   const w = (key) => (WORDS.has(key) ? WORDS.get(key) : '[' + key + ']');
   const A = tsv('areas'), K = tsv('kinds'), P = tsv('parts'), L = tsv('links'), S = tsv('steps');
+  // The sheets, in page order. Without sheets.tsv the page has one schematic sheet and the notes, as before.
+  const SHEETS = tsv('sheets');
+  const SH = SHEETS || [
+    { id: 'drawing', kind: 'schematic', title: WORDS.get('sheet1_title') || '', lead: WORDS.get('sheet1_lead') || '' },
+    { id: 'notes', kind: 'notes', title: WORDS.get('sheet2_title') || '', lead: WORDS.get('sheet2_lead') || '' },
+  ];
   const byId = new Map(P.map((p) => [p.id, p]));
   const areaById = new Map(A.map((a) => [a.id, a]));
   const kindOf = new Map(K.map((k) => [k.kind, k]));
 
   // The page's own words come from the page table, so a translation changes one file.
-  // A link is written as [text](https://…) in page.tsv, in a part's what, detail and assumed, and in a step's text.
-  // The text is escaped first, so the only markup that can come out of a table is this link.
+  // A link is written as [text](https://…) in page.tsv, in a sheet's lead, in a part's what, detail and assumed, and in a step's text.
   // A name from the system's code is written between backticks. The text is escaped first, so no other markup comes out of a table.
   const rich = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
   document.documentElement.lang = w('lang');
-  document.querySelectorAll('[data-w]').forEach((el) => { el.innerHTML = rich(w(el.dataset.w)); });
-  // Sheets are numbered by the page, so a new sheet needs no renumbering.
-  document.querySelectorAll('.sheet-no').forEach((el, i, all) => { el.textContent = `${w('sheet_word')} ${i + 1} / ${all.length}`; });
-  document.querySelectorAll('[data-w-aria]').forEach((el) => { el.setAttribute('aria-label', w(el.dataset.wAria)); });
 
   // Reference designators: the letter is the kind, the number is the place in the parts table.
   const cnt = {};
   P.forEach((p) => { const l = kindOf.get(p.kind).letter; cnt[l] = (cnt[l] || 0) + 1; p.ref = l + cnt[l]; });
-  // A concept colour per owned area, the same in the drawing and wherever the area is named.
+  // A concept colour per owned area, the same on every sheet and wherever the area is named.
   let ci = 0;
   A.forEach((a) => { a.col = a.owned === 'yes' ? `--c${(ci++ % 5) + 1}` : '--c-out'; });
 
@@ -500,36 +609,14 @@ n	title	text	parts	source
   const exists = (p) => p.status === 'built' || p.status === 'in-progress';
   // A link exists today when both ends do, unless its own status (an optional column) says it is not built.
   const linkLive = (l) => exists(byId.get(l.from)) && exists(byId.get(l.to)) && (!l.status || l.status === 'built' || l.status === 'in-progress');
-  const focusOf = S.map((s) => (s.parts === '*' ? null : new Set(s.parts.split(' ').filter(Boolean))));
-  const inFocus = (p, si) => !focusOf[si] || focusOf[si].has(p.id);
 
-  let SI = 0, SEL = null, HIDE = false, OPENER = null, LO = null, GEO = null, playT = 0;
+  let SEL = null, HIDE = false, OPENER = null;
   const KEY = 'explainer:' + w('drawing');
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(KEY + ':' + k); localStorage.setItem(KEY + ':' + k, v); } catch (e) { /* storage blocked: the page works without it */ } return null; };
   // With every part built there is nothing to hide: the switch, its counter and its legend line step aside.
   const anyMissing = P.some((p) => !exists(p)) || L.some((l) => !linkLive(l));
   HIDE = anyMissing && store('hide') === '1';
-  document.querySelectorAll('#st-hide, .cap-n .pl, .lg-pl').forEach((el) => { el.hidden = !anyMissing; });
   const visible = (p) => !HIDE || exists(p);
-
-  // Area-to-area connections at a step: the links whose two ends are both shown and both in the step.
-  const pairKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
-  const pairsAt = (si) => {
-    const m = new Map();
-    for (const l of L) {
-      const a = byId.get(l.from), b = byId.get(l.to);
-      if (a.area === b.area || !visible(a) || !visible(b) || (HIDE && !linkLive(l)) || !inFocus(a, si) || !inFocus(b, si)) continue;
-      const k = pairKey(a.area, b.area);
-      if (!m.has(k)) { const [x, y] = k.split('|'); m.set(k, { a: x, b: y, ab: false, ba: false, labels: [], live: false }); }
-      const e = m.get(k), live = linkLive(l);
-      if (a.area === e.a) e.ab = true; else e.ba = true;
-      e.live = e.live || live;
-      const t = live ? l.label : '[' + l.label + ']';
-      if (!e.labels.includes(t)) e.labels.push(t);
-    }
-    return m;
-  };
-  let PAIRS = [];
 
   // Text is measured with the same fonts the page uses, so a name is cut exactly where its block ends.
   const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
@@ -543,206 +630,365 @@ n	title	text	parts	source
   };
   const F_NAME = (px) => `500 ${px}px ${css('--f-body')}`;
   const F_MONO = (px, wt) => `${wt || 400} ${px}px ${css('--f-mono')}`;
+  const pairKey = (a, b) => (a < b ? a + '|' + b : b + '|' + a);
+  const partBtn = (p, cls) => `<button type="button" data-id="${p.id}"${cls ? ` class="${cls}"` : ''}><b>${esc(p.ref)}</b><span>${esc(p.name)}</span></button>`;
 
-  const svgBox = $('#schem');
-
-  // The layout re-flows with the width: three columns of areas, two, or one on a phone.
-  function layout(W) {
-    const cols = W >= 1040 && A.length > 4 ? 3 : W >= 640 && A.length > 1 ? 2 : 1;
-    const M = 22, GX = cols > 1 ? 96 : 0, GY = 46, PAD = 10, GAP = 6, CH = 40, HEAD = 32, FL = 17;
-    const zw = (W - 2 * M - (cols - 1) * GX) / cols;
-    const k = Math.max(1, Math.floor((zw - 2 * PAD + GAP) / ((cols === 1 ? 112 : 136) + GAP)));
-    const cw = (zw - 2 * PAD - (k - 1) * GAP) / k;
-    const pos = {};
-    A.forEach((a, i) => { pos[a.id] = { r: Math.floor(i / cols), c: i % cols }; });
-    const adj = (a, b) => { const p = pos[a], q = pos[b]; return (p.r === q.r && Math.abs(p.c - q.c) === 1) || (p.c === q.c && Math.abs(p.r - q.r) === 1); };
-    // Room for flags is the most any step needs, so the boxes keep their size from step to step.
-    const maxF = {};
-    PAIRS.forEach((m) => {
-      const n = {};
-      for (const e of m.values()) if (!adj(e.a, e.b)) { n[e.a] = (n[e.a] || 0) + 1; n[e.b] = (n[e.b] || 0) + 1; }
-      for (const id in n) maxF[id] = Math.max(maxF[id] || 0, n[id]);
+  /**
+   * One drawing sheet: a schematic stepped through a flow, a grouping or a list of areas, or a timeline.
+   * Each has its own steps, layout and controls; the selected part, the hide switch and the theme are the page's.
+   */
+  function makeDrawing(sh, sec, steps, first) {
+    const timeline = sh.kind === 'timeline';
+    // The column of parts.tsv that places each part in an area on this sheet.
+    const col = sh.group || 'area';
+    const areaOf = (p) => p[col];
+    // A step names the parts in focus, or * for all. On a timeline it names the parts that came at its date, and -id for one that left.
+    const arrive = [], leave = [];
+    let all = false;
+    steps.forEach((s) => {
+      const a = new Set(), l = new Set();
+      if (s.parts === '*') all = true;
+      else s.parts.split(' ').filter(Boolean).forEach((x) => { if (x[0] === '-') l.add(x.slice(1)); else a.add(x); });
+      arrive.push(a); leave.push(l);
     });
-    return { W, cols, pos, adj, maxF, M, GX, GY, PAD, GAP, CH, HEAD, FL, zw, k, cw };
-  }
+    const named = new Set(arrive.flatMap((a) => [...a]));
+    // The sheet draws the parts its steps name (every part with a place here, when a step says *), in the areas that hold them.
+    const SP = P.filter((p) => areaOf(p) && (all || named.has(p.id)));
+    const SA = A.filter((a) => SP.some((p) => areaOf(p) === a.id));
+    // On a timeline, a part is there from the step it came at until the step it left.
+    const present = [], leftBy = [];
+    steps.forEach((_, si) => {
+      const here = new Set(si ? present[si - 1] : []), gone = new Set(si ? leftBy[si - 1] : []);
+      arrive[si].forEach((x) => { here.add(x); gone.delete(x); });
+      leave[si].forEach((x) => { here.delete(x); gone.add(x); });
+      present.push(here); leftBy.push(gone);
+    });
+    const focusOf = steps.map((s, si) => (timeline ? present[si] : s.parts === '*' ? null : arrive[si]));
+    const inFocus = (p, si) => !focusOf[si] || focusOf[si].has(p.id);
 
-  function geom() {
-    const lo = LO, zones = {}, chips = {};
-    const list = (id) => P.filter((p) => p.area === id && visible(p));
-    const zh = (id) => {
-      const rows = Math.ceil(list(id).length / lo.k), f = lo.maxF[id] || 0;
-      return lo.HEAD + (rows ? lo.PAD + rows * lo.CH + (rows - 1) * lo.GAP : 0) + lo.PAD + (f ? f * lo.FL + 6 : 0);
+    const d = { sh, sec, steps, SI: 0, playT: 0, svg: null };
+    const svgBox = $('.svgbox', sec), rulerBox = $('.rulerbox', sec);
+    let LO = null, GEO = null, PAIRS = [];
+
+    // Area-to-area connections at a step: the links whose two ends are both shown and both in the step.
+    const pairsAt = (si) => {
+      const m = new Map();
+      for (const l of L) {
+        const a = byId.get(l.from), b = byId.get(l.to);
+        if (!SP.includes(a) || !SP.includes(b) || areaOf(a) === areaOf(b)) continue;
+        if (!visible(a) || !visible(b) || (HIDE && !linkLive(l)) || !inFocus(a, si) || !inFocus(b, si)) continue;
+        const k = pairKey(areaOf(a), areaOf(b));
+        if (!m.has(k)) { const [x, y] = k.split('|'); m.set(k, { a: x, b: y, ab: false, ba: false, labels: [], live: false }); }
+        const e = m.get(k), live = linkLive(l);
+        if (areaOf(a) === e.a) e.ab = true; else e.ba = true;
+        e.live = e.live || live;
+        const t = live ? l.label : '[' + l.label + ']';
+        if (!e.labels.includes(t)) e.labels.push(t);
+      }
+      return m;
     };
-    const rows = [];
-    A.forEach((a) => { (rows[lo.pos[a.id].r] = rows[lo.pos[a.id].r] || []).push(a); });
-    let y = lo.M;
-    rows.forEach((row, r) => {
-      const h = Math.max(...row.map((a) => zh(a.id)));
-      row.forEach((a) => {
-        const c = lo.pos[a.id].c;
-        zones[a.id] = { id: a.id, r, c, x: lo.M + c * (lo.zw + lo.GX), y, w: lo.zw, h, ref: String.fromCharCode(65 + r) + (c + 1), f: lo.maxF[a.id] || 0 };
+
+    // The layout re-flows with the width: three columns of areas, two, or one on a phone.
+    function layout(W) {
+      const cols = W >= 1040 && SA.length > 4 ? 3 : W >= 640 && SA.length > 1 ? 2 : 1;
+      const M = 22, GX = cols > 1 ? 96 : 0, GY = 46, PAD = 10, GAP = 6, CH = 40, HEAD = 32, FL = 17;
+      const zw = (W - 2 * M - (cols - 1) * GX) / cols;
+      const k = Math.max(1, Math.floor((zw - 2 * PAD + GAP) / ((cols === 1 ? 112 : 136) + GAP)));
+      const cw = (zw - 2 * PAD - (k - 1) * GAP) / k;
+      const pos = {};
+      SA.forEach((a, i) => { pos[a.id] = { r: Math.floor(i / cols), c: i % cols }; });
+      const adj = (a, b) => { const p = pos[a], q = pos[b]; return (p.r === q.r && Math.abs(p.c - q.c) === 1) || (p.c === q.c && Math.abs(p.r - q.r) === 1); };
+      // Room for flags is the most any step needs, so the boxes keep their size from step to step.
+      const maxF = {};
+      PAIRS.forEach((m) => {
+        const n = {};
+        for (const e of m.values()) if (!adj(e.a, e.b)) { n[e.a] = (n[e.a] || 0) + 1; n[e.b] = (n[e.b] || 0) + 1; }
+        for (const id in n) maxF[id] = Math.max(maxF[id] || 0, n[id]);
       });
-      y += h + lo.GY;
-    });
-    for (const a of A) {
-      const z = zones[a.id];
-      list(a.id).forEach((p, n) => {
-        chips[p.id] = { x: z.x + lo.PAD + (n % lo.k) * (lo.cw + lo.GAP), y: z.y + lo.HEAD + lo.PAD + Math.floor(n / lo.k) * (lo.CH + lo.GAP) };
+      return { W, cols, pos, adj, maxF, M, GX, GY, PAD, GAP, CH, HEAD, FL, zw, k, cw };
+    }
+
+    function geom() {
+      const lo = LO, zones = {}, chips = {};
+      const list = (id) => SP.filter((p) => areaOf(p) === id && visible(p));
+      const zh = (id) => {
+        const rows = Math.ceil(list(id).length / lo.k), f = lo.maxF[id] || 0;
+        return lo.HEAD + (rows ? lo.PAD + rows * lo.CH + (rows - 1) * lo.GAP : 0) + lo.PAD + (f ? f * lo.FL + 6 : 0);
+      };
+      const rows = [];
+      SA.forEach((a) => { (rows[lo.pos[a.id].r] = rows[lo.pos[a.id].r] || []).push(a); });
+      let y = lo.M;
+      rows.forEach((row, r) => {
+        const h = Math.max(...row.map((a) => zh(a.id)));
+        row.forEach((a) => {
+          const c = lo.pos[a.id].c;
+          zones[a.id] = { id: a.id, r, c, x: lo.M + c * (lo.zw + lo.GX), y, w: lo.zw, h, ref: String.fromCharCode(65 + r) + (c + 1), f: lo.maxF[a.id] || 0 };
+        });
+        y += h + lo.GY;
       });
+      for (const a of SA) {
+        const z = zones[a.id];
+        list(a.id).forEach((p, n) => {
+          chips[p.id] = { x: z.x + lo.PAD + (n % lo.k) * (lo.cw + lo.GAP), y: z.y + lo.HEAD + lo.PAD + Math.floor(n / lo.k) * (lo.CH + lo.GAP) };
+        });
+      }
+      return { zones, chips, H: y - lo.GY + lo.M };
     }
-    return { zones, chips, H: y - lo.GY + lo.M };
-  }
 
-  function frameSvg(G) {
-    const lo = LO, H = G.H;
-    let s = `<rect class="frame" x="6.5" y="6.5" width="${lo.W - 13}" height="${H - 13}"/>`;
-    s += `<rect class="frame2" x="${lo.M - 6.5}" y="${lo.M - 6.5}" width="${lo.W - 2 * lo.M + 13}" height="${H - 2 * lo.M + 13}"/>`;
-    const colX = [], rowY = [];
-    for (const z of Object.values(G.zones)) { colX[z.c] = z.x + z.w / 2; rowY[z.r] = z.y + z.h / 2; }
-    colX.forEach((x, c) => {
-      s += `<text class="tickl" x="${x}" y="${lo.M - 8}" text-anchor="middle">${c + 1}</text><text class="tickl" x="${x}" y="${H - lo.M + 16}" text-anchor="middle">${c + 1}</text>`;
-      if (c > 0) { const bx = (colX[c - 1] + x) / 2; s += `<line class="tick" x1="${bx}" y1="6.5" x2="${bx}" y2="${lo.M - 6.5}"/><line class="tick" x1="${bx}" y1="${H - lo.M + 6.5}" x2="${bx}" y2="${H - 6.5}"/>`; }
-    });
-    rowY.forEach((y, r) => {
-      const ch = String.fromCharCode(65 + r);
-      s += `<text class="tickl" x="${lo.M / 2 + 3}" y="${y + 3}" text-anchor="middle">${ch}</text><text class="tickl" x="${lo.W - lo.M / 2 - 3}" y="${y + 3}" text-anchor="middle">${ch}</text>`;
-      if (r > 0) { const by = (rowY[r - 1] + y) / 2; s += `<line class="tick" x1="6.5" y1="${by}" x2="${lo.M - 6.5}" y2="${by}"/><line class="tick" x1="${lo.W - lo.M + 6.5}" y1="${by}" x2="${lo.W - 6.5}" y2="${by}"/>`; }
-    });
-    return s;
-  }
-
-  // A wire joins two neighbouring areas. Its labels are the labels of the links it stands for.
-  function wireSvg(G, e) {
-    const lo = LO, Az = G.zones[e.a], Bz = G.zones[e.b], mk = 'url(#mk)';
-    let out = '';
-    if (Az.r === Bz.r) {
-      const [Pz, Qz] = Az.c < Bz.c ? [Az, Bz] : [Bz, Az];
-      const pq = Pz === Az ? e.ab : e.ba, qp = Pz === Az ? e.ba : e.ab;
-      const x1 = Pz.x + Pz.w + 2, x2 = Qz.x - 2, y = Pz.y + Math.min(76, Math.min(Pz.h, Qz.h) - 12);
-      out += `<path class="ln" d="M${x1},${y} H${x2}"${pq ? ` marker-end="${mk}"` : ''}${qp ? ` marker-start="${mk}"` : ''}/>`;
-      const max = lo.GX - 8, F = F_MONO(9.5);
-      const lines = e.labels.slice(0, 4).map((t) => fit(t, max, F));
-      if (e.labels.length > 4) lines[3] = '+' + (e.labels.length - 3);
-      const cx = (x1 + x2) / 2;
-      lines.forEach((t, i) => { out += `<text x="${cx}" y="${y - 6 - (lines.length - 1 - i) * 12}" text-anchor="middle">${esc(t)}</text>`; });
-    } else {
-      const [Pz, Qz] = Az.r < Bz.r ? [Az, Bz] : [Bz, Az];
-      const pq = Pz === Az ? e.ab : e.ba, qp = Pz === Az ? e.ba : e.ab;
-      const x = Pz.x + Math.min(Pz.w * 0.5, 150), y1 = Pz.y + Pz.h + 2, y2 = Qz.y - 2;
-      out += `<path class="ln" d="M${x},${y1} V${y2}"${pq ? ` marker-end="${mk}"` : ''}${qp ? ` marker-start="${mk}"` : ''}/>`;
-      const F = F_MONO(9.5), max = Pz.w - (x - Pz.x) - 16;
-      const half = Math.ceil(e.labels.length / 2);
-      const two = e.labels.length > 2 ? [e.labels.slice(0, half).join(' · '), e.labels.slice(half).join(' · ')] : [e.labels.join(' · ')];
-      two.forEach((t, i) => { out += `<text x="${x + 8}" y="${(y1 + y2) / 2 + 3 + (i - (two.length - 1) / 2) * 12}">${esc(fit(t, max, F))}</text>`; });
+    function frameSvg(G) {
+      const lo = LO, H = G.H;
+      let s = `<rect class="frame" x="6.5" y="6.5" width="${lo.W - 13}" height="${H - 13}"/>`;
+      s += `<rect class="frame2" x="${lo.M - 6.5}" y="${lo.M - 6.5}" width="${lo.W - 2 * lo.M + 13}" height="${H - 2 * lo.M + 13}"/>`;
+      const colX = [], rowY = [];
+      for (const z of Object.values(G.zones)) { colX[z.c] = z.x + z.w / 2; rowY[z.r] = z.y + z.h / 2; }
+      colX.forEach((x, c) => {
+        s += `<text class="tickl" x="${x}" y="${lo.M - 8}" text-anchor="middle">${c + 1}</text><text class="tickl" x="${x}" y="${H - lo.M + 16}" text-anchor="middle">${c + 1}</text>`;
+        if (c > 0) { const bx = (colX[c - 1] + x) / 2; s += `<line class="tick" x1="${bx}" y1="6.5" x2="${bx}" y2="${lo.M - 6.5}"/><line class="tick" x1="${bx}" y1="${H - lo.M + 6.5}" x2="${bx}" y2="${H - 6.5}"/>`; }
+      });
+      rowY.forEach((y, r) => {
+        const ch = String.fromCharCode(65 + r);
+        s += `<text class="tickl" x="${lo.M / 2 + 3}" y="${y + 3}" text-anchor="middle">${ch}</text><text class="tickl" x="${lo.W - lo.M / 2 - 3}" y="${y + 3}" text-anchor="middle">${ch}</text>`;
+        if (r > 0) { const by = (rowY[r - 1] + y) / 2; s += `<line class="tick" x1="6.5" y1="${by}" x2="${lo.M - 6.5}" y2="${by}"/><line class="tick" x1="${lo.W - lo.M + 6.5}" y1="${by}" x2="${lo.W - 6.5}" y2="${by}"/>`; }
+      });
+      return s;
     }
-    return out;
-  }
 
-  // A flag at the foot of a box names an area elsewhere on the sheet, with its zone reference.
-  function flagsSvg(G, id, si) {
-    const lo = LO, z = G.zones[id], items = [];
-    for (const e of PAIRS[si].values()) {
-      if (e.a !== id && e.b !== id) continue;
-      const other = e.a === id ? e.b : e.a;
-      if (lo.adj(id, other)) continue;
-      items.push({ other, out: e.a === id ? e.ab : e.ba, inn: e.a === id ? e.ba : e.ab, labels: e.labels, live: e.live });
+    // A wire joins two neighbouring areas. Its labels are the labels of the links it stands for.
+    function wireSvg(G, e) {
+      const lo = LO, Az = G.zones[e.a], Bz = G.zones[e.b], mk = 'url(#mk)';
+      let out = '';
+      if (Az.r === Bz.r) {
+        const [Pz, Qz] = Az.c < Bz.c ? [Az, Bz] : [Bz, Az];
+        const pq = Pz === Az ? e.ab : e.ba, qp = Pz === Az ? e.ba : e.ab;
+        const x1 = Pz.x + Pz.w + 2, x2 = Qz.x - 2, y = Pz.y + Math.min(76, Math.min(Pz.h, Qz.h) - 12);
+        out += `<path class="ln" d="M${x1},${y} H${x2}"${pq ? ` marker-end="${mk}"` : ''}${qp ? ` marker-start="${mk}"` : ''}/>`;
+        const max = lo.GX - 8, F = F_MONO(9.5);
+        const lines = e.labels.slice(0, 4).map((t) => fit(t, max, F));
+        if (e.labels.length > 4) lines[3] = '+' + (e.labels.length - 3);
+        const cx = (x1 + x2) / 2;
+        lines.forEach((t, i) => { out += `<text x="${cx}" y="${y - 6 - (lines.length - 1 - i) * 12}" text-anchor="middle">${esc(t)}</text>`; });
+      } else {
+        const [Pz, Qz] = Az.r < Bz.r ? [Az, Bz] : [Bz, Az];
+        const pq = Pz === Az ? e.ab : e.ba, qp = Pz === Az ? e.ba : e.ab;
+        const x = Pz.x + Math.min(Pz.w * 0.5, 150), y1 = Pz.y + Pz.h + 2, y2 = Qz.y - 2;
+        out += `<path class="ln" d="M${x},${y1} V${y2}"${pq ? ` marker-end="${mk}"` : ''}${qp ? ` marker-start="${mk}"` : ''}/>`;
+        const F = F_MONO(9.5), max = Pz.w - (x - Pz.x) - 16;
+        const half = Math.ceil(e.labels.length / 2);
+        const two = e.labels.length > 2 ? [e.labels.slice(0, half).join(' · '), e.labels.slice(half).join(' · ')] : [e.labels.join(' · ')];
+        two.forEach((t, i) => { out += `<text x="${x + 8}" y="${(y1 + y2) / 2 + 3 + (i - (two.length - 1) / 2) * 12}">${esc(fit(t, max, F))}</text>`; });
+      }
+      return out;
     }
-    let s = '';
-    const y0 = z.h - lo.PAD - z.f * lo.FL + 6;
-    items.forEach((it, i) => {
-      const y = y0 + i * lo.FL, x = lo.PAD;
-      const code = areaById.get(it.other).short + ' ' + G.zones[it.other].ref;
-      const fw = tw(code, F_MONO(9, 500)) + 14, tip = 5;
-      let d;
-      if (it.out && it.inn) d = `M${x + tip},${y - 6} h${fw - 2 * tip} l${tip},6 l${-tip},6 h${-(fw - 2 * tip)} l${-tip},-6 z`;
-      else if (it.out) d = `M${x},${y - 6} h${fw - tip} l${tip},6 l${-tip},6 h${-(fw - tip)} z`;
-      else d = `M${x + tip},${y - 6} h${fw - tip} v12 h${-(fw - tip)} l${-tip},-6 z`;
-      const lab = fit(it.labels.join(', '), z.w - 2 * lo.PAD - fw - 8, F_MONO(10));
-      s += `<g class="flag${it.live ? '' : ' pl'}"><path d="${d}"/><text class="fc" x="${x + fw / 2}" y="${y + 3}" text-anchor="middle">${esc(code)}</text><text class="fl" x="${x + fw + 7}" y="${y + 3.5}">${esc(lab)}</text></g>`;
-    });
-    return s;
-  }
 
-  // Draws the whole sheet for the current width and the hide switch. Steps only change classes and wires.
-  function render() {
-    PAIRS = S.map((_, si) => pairsAt(si));
-    const W = Math.max(288, Math.floor(svgBox.clientWidth));
-    LO = layout(W);
-    const lo = LO, G = (GEO = geom());
-    let s = `<svg id="sv" viewBox="0 0 ${lo.W} ${G.H}" width="${lo.W}" height="${G.H}" role="group" aria-label="">`;
-    s += `<defs><pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="hl" x1="0" y1="0" x2="0" y2="7"/></pattern>`;
-    s += `<marker id="mk" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk" d="M0,0 L8,4 L0,8 z"/></marker></defs>`;
-    s += frameSvg(G) + `<g id="wires"></g>`;
-    for (const a of A) {
-      const z = G.zones[a.id], n = P.filter((p) => p.area === a.id);
-      const shownN = n.filter(visible).length;
-      s += `<g class="zone${a.owned === 'yes' ? '' : ' unowned'}${shownN ? '' : ' empty'}" transform="translate(${z.x},${z.y})">`;
-      s += `<rect class="zbase" width="${z.w}" height="${z.h}"/>`;
-      if (a.owned !== 'yes') s += `<rect class="zhatch" width="${z.w}" height="${z.h}"/>`;
-      s += `<rect x="10" y="11" width="8" height="8" style="fill:var(${a.col})"/>`;
-      s += `<text class="zt" x="24" y="20">${esc(a.name.toUpperCase())}</text>`;
-      s += `<text class="zc" x="${z.w - 10}" y="20" text-anchor="end">${z.ref} · ${n.filter(exists).length}/${n.length}</text>`;
-      s += `<line class="zsep" x1="0" y1="${lo.HEAD - 2}" x2="${z.w}" y2="${lo.HEAD - 2}"/>`;
-      s += `<g data-flags="${a.id}"></g></g>`;
+    // A flag at the foot of a box names an area elsewhere on the sheet, with its zone reference.
+    function flagsSvg(G, id, si) {
+      const lo = LO, z = G.zones[id], items = [];
+      for (const e of PAIRS[si].values()) {
+        if (e.a !== id && e.b !== id) continue;
+        const other = e.a === id ? e.b : e.a;
+        if (lo.adj(id, other)) continue;
+        items.push({ other, out: e.a === id ? e.ab : e.ba, inn: e.a === id ? e.ba : e.ab, labels: e.labels, live: e.live });
+      }
+      let s = '';
+      const y0 = z.h - lo.PAD - z.f * lo.FL + 6;
+      items.forEach((it, i) => {
+        const y = y0 + i * lo.FL, x = lo.PAD;
+        const code = areaById.get(it.other).short + ' ' + G.zones[it.other].ref;
+        const fw = tw(code, F_MONO(9, 500)) + 14, tip = 5;
+        let p;
+        if (it.out && it.inn) p = `M${x + tip},${y - 6} h${fw - 2 * tip} l${tip},6 l${-tip},6 h${-(fw - 2 * tip)} l${-tip},-6 z`;
+        else if (it.out) p = `M${x},${y - 6} h${fw - tip} l${tip},6 l${-tip},6 h${-(fw - tip)} z`;
+        else p = `M${x + tip},${y - 6} h${fw - tip} v12 h${-(fw - tip)} l${-tip},-6 z`;
+        const lab = fit(it.labels.join(', '), z.w - 2 * lo.PAD - fw - 8, F_MONO(10));
+        s += `<g class="flag${it.live ? '' : ' pl'}"><path d="${p}"/><text class="fc" x="${x + fw / 2}" y="${y + 3}" text-anchor="middle">${esc(code)}</text><text class="fl" x="${x + fw + 7}" y="${y + 3.5}">${esc(lab)}</text></g>`;
+      });
+      return s;
     }
-    for (const p of P) {
-      const c = G.chips[p.id];
-      if (!c) continue;
-      const tag = p.status === 'built' ? '' : w('tag_' + p.status);
-      const room = lo.cw - 12;
-      const px = [12.5, 11.5, 10.5].find((z) => tw(p.name, F_NAME(z)) <= room) || 10.5;
-      const name = fit(p.name, room, F_NAME(px)), nw = tw(name, F_NAME(px));
-      s += `<g class="chip st-${p.status}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.ref + ', ' + p.name + ', ' + w('st_' + p.status))}" transform="translate(${c.x},${c.y})">`;
-      s += `<rect class="b" x="0.5" y="0.5" width="${lo.cw - 1}" height="${lo.CH - 1}" rx="1.5"/><rect class="h" x="0.5" y="0.5" width="${lo.cw - 1}" height="${lo.CH - 1}"/>`;
-      s += `<text class="rf" x="6" y="13">${esc(p.ref)}</text><text class="tg" x="${lo.cw - 6}" y="12" text-anchor="end">${esc(tag)}</text>`;
-      s += `<text class="nm" x="6" y="31" style="font-size:${px}px">${esc(name)}</text>`;
-      if (p.status === 'removed') s += `<line class="sk" x1="5" y1="27" x2="${7 + nw}" y2="27"/>`;
-      s += `</g>`;
+
+    // The ruler of a timeline: one scale from the first year to the year after the last step, a tick per year,
+    // and a numbered mark per step. Marks that would touch are lifted onto a second row.
+    const when = (s) => Date.UTC(+s.when.slice(0, 4), s.when.length > 4 ? +s.when.slice(5, 7) - 1 : 0, s.when.length > 7 ? +s.when.slice(8, 10) : 1);
+    function rulerSvg(W) {
+      const M = 22, R = 10, LIFT = 2 * R + 6;
+      const y0 = +steps[0].when.slice(0, 4), y1 = +steps[steps.length - 1].when.slice(0, 4) + 1;
+      const t0 = Date.UTC(y0, 0, 1), t1 = Date.UTC(y1, 0, 1);
+      const x = (v) => M + ((v - t0) / (t1 - t0)) * (W - 2 * M);
+      const xs = steps.map((s) => x(when(s)));
+      const lastInRow = [];
+      const row = xs.map((v) => { let r = 0; while (lastInRow[r] !== undefined && v - lastInRow[r] < 2 * R + 3) r++; lastInRow[r] = v; return r; });
+      const Y = 8 + R + Math.max(...row) * LIFT, H = Y + 32;
+      const every = [1, 2, 5, 10, 20, 50].find((k) => ((W - 2 * M) / (y1 - y0)) * k >= 44) || 100;
+      let s = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><line class="rl" x1="${M}" y1="${Y}" x2="${W - M}" y2="${Y}"/>`;
+      for (let y = y0; y <= y1; y++) {
+        const xx = x(Date.UTC(y, 0, 1));
+        s += `<line class="rt" x1="${xx}" y1="${Y - 4}" x2="${xx}" y2="${Y + 5}"/>`;
+        if ((y - y0) % every === 0) s += `<text class="rtl" x="${xx}" y="${Y + 20}" text-anchor="${y === y1 ? 'end' : y === y0 ? 'start' : 'middle'}">${y}</text>`;
+      }
+      xs.forEach((v, i) => {
+        const cy = Y - row[i] * LIFT;
+        s += `<g class="rm" data-si="${i}">${row[i] ? `<line class="rs" x1="${v}" y1="${cy + R}" x2="${v}" y2="${Y}"/>` : ''}<circle cx="${v}" cy="${cy}" r="${R}"/><text x="${v}" y="${cy + 4}" text-anchor="middle">${esc(steps[i].n)}</text></g>`;
+      });
+      return s + '</svg>';
     }
-    svgBox.innerHTML = s + `</svg>`;
-    svgBox.querySelectorAll('.chip').forEach((g) => {
-      g.addEventListener('click', () => select(g.dataset.id, g));
-      g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(g.dataset.id, g); } });
-    });
-    apply(SI);
+
+    // Draws the whole sheet for the current width and the hide switch. Steps only change classes, wires and flags.
+    function render() {
+      PAIRS = steps.map((_, si) => pairsAt(si));
+      const W = Math.max(288, Math.floor(svgBox.clientWidth));
+      LO = layout(W);
+      const lo = LO, G = (GEO = geom());
+      if (timeline) { rulerBox.hidden = false; rulerBox.innerHTML = rulerSvg(W); }
+      let s = `<svg viewBox="0 0 ${lo.W} ${G.H}" width="${lo.W}" height="${G.H}" role="group" aria-label="">`;
+      s += frameSvg(G) + `<g class="wires"></g>`;
+      for (const a of SA) {
+        const z = G.zones[a.id], n = SP.filter((p) => areaOf(p) === a.id);
+        const shownN = n.filter(visible).length;
+        s += `<g class="zone${a.owned === 'yes' ? '' : ' unowned'}${shownN ? '' : ' empty'}" transform="translate(${z.x},${z.y})">`;
+        s += `<rect class="zbase" width="${z.w}" height="${z.h}"/>`;
+        if (a.owned !== 'yes') s += `<rect class="zhatch" width="${z.w}" height="${z.h}"/>`;
+        s += `<rect x="10" y="11" width="8" height="8" style="fill:var(${a.col})"/>`;
+        s += `<text class="zt" x="24" y="20">${esc(a.name.toUpperCase())}</text>`;
+        s += `<text class="zc" x="${z.w - 10}" y="20" text-anchor="end">${z.ref} · ${n.filter(exists).length}/${n.length}</text>`;
+        s += `<line class="zsep" x1="0" y1="${lo.HEAD - 2}" x2="${z.w}" y2="${lo.HEAD - 2}"/>`;
+        s += `<g data-flags="${a.id}"></g></g>`;
+      }
+      for (const p of SP) {
+        const c = G.chips[p.id];
+        if (!c) continue;
+        const tag = p.status === 'built' ? '' : w('tag_' + p.status);
+        const room = lo.cw - 12;
+        const px = [12.5, 11.5, 10.5].find((z) => tw(p.name, F_NAME(z)) <= room) || 10.5;
+        const name = fit(p.name, room, F_NAME(px)), nw = tw(name, F_NAME(px));
+        s += `<g class="chip st-${p.status}" data-id="${p.id}" tabindex="0" role="button" aria-label="${esc(p.ref + ', ' + p.name + ', ' + w('st_' + p.status))}" transform="translate(${c.x},${c.y})">`;
+        s += `<rect class="b" x="0.5" y="0.5" width="${lo.cw - 1}" height="${lo.CH - 1}" rx="1.5"/><rect class="h" x="0.5" y="0.5" width="${lo.cw - 1}" height="${lo.CH - 1}"/>`;
+        s += `<text class="rf" x="6" y="13">${esc(p.ref)}</text><text class="tg" x="${lo.cw - 6}" y="12" text-anchor="end">${esc(tag)}</text>`;
+        s += `<text class="nm" x="6" y="31" style="font-size:${px}px">${esc(name)}</text>`;
+        if (p.status === 'removed') s += `<line class="sk" x1="5" y1="27" x2="${7 + nw}" y2="27"/>`;
+        if (timeline) s += `<line class="sk2" x1="5" y1="27" x2="${7 + nw}" y2="27"/>`;
+        s += `</g>`;
+      }
+      svgBox.innerHTML = s + `</svg>`;
+      d.svg = svgBox.firstElementChild;
+      d.svg.querySelectorAll('.chip').forEach((g) => {
+        g.addEventListener('click', () => select(g.dataset.id, g));
+        g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(g.dataset.id, g); } });
+      });
+      apply(d.SI);
+    }
+
+    // One selection of a step moves everything on this sheet: the drawing, the card, the counters and the parts list.
+    function apply(si) {
+      d.SI = si;
+      const st = steps[si], sv = d.svg, G = GEO;
+      const shown = SP.filter(visible), foc = shown.filter((p) => inFocus(p, si));
+      sv.querySelectorAll('.chip').forEach((g) => {
+        const p = byId.get(g.dataset.id);
+        if (!timeline) { g.classList.toggle('off', !inFocus(p, si)); return; }
+        const here = present[si].has(p.id), gone = leftBy[si].has(p.id);
+        g.classList.toggle('later', !here && !gone);
+        g.classList.toggle('gone', gone);
+        g.classList.toggle('new', arrive[si].has(p.id));
+        g.classList.toggle('was', here && p.status === 'removed');
+      });
+      let wires = '';
+      for (const e of PAIRS[si].values()) if (LO.adj(e.a, e.b)) wires += `<g class="wire${e.live ? '' : ' pl'}">${wireSvg(G, e)}</g>`;
+      $('.wires', sv).innerHTML = wires;
+      for (const a of SA) sv.querySelector(`[data-flags="${a.id}"]`).innerHTML = flagsSvg(G, a.id, si);
+      const label = `${w('step_word')} ${st.n} / ${steps.length}` + (timeline ? ` · ${st.when}` : '');
+      sv.setAttribute('aria-label', `${sh.title}. ${label}: ${st.title}. ${foc.map((p) => p.ref + ' ' + p.name).join(', ')}.`);
+      $('.cap-k', sec).textContent = label;
+      $('.cap-t', sec).textContent = st.title;
+      $('.cap-p', sec).innerHTML = rich(st.text);
+      $('.cap-s', sec).textContent = `${w('source_word')}: ${st.source}`;
+      // The card names the parts of the step, so it reads without the drawing.
+      let list = '';
+      if (timeline) {
+        const came = shown.filter((p) => arrive[si].has(p.id)), left = shown.filter((p) => leave[si].has(p.id));
+        if (came.length) list += `<h4>${esc(w('arrived'))}</h4><ul>${came.map((p) => `<li>${partBtn(p)}</li>`).join('')}</ul>`;
+        if (left.length) list += `<h4>${esc(w('left'))}</h4><ul>${left.map((p) => `<li>${partBtn(p, 'lv')}</li>`).join('')}</ul>`;
+      } else if (focusOf[si]) list = `<h4>${esc(w('step_parts'))}</h4><ul>${foc.map((p) => `<li>${partBtn(p)}</li>`).join('')}</ul>`;
+      else list = `<h4>${esc(w('step_parts'))}</h4><p>${esc(w('all_parts'))} (${foc.length})</p>`;
+      $('.cap-list', sec).innerHTML = list;
+      const n = timeline
+        ? [[foc.length, w('count_present')], [shown.filter((p) => arrive[si].has(p.id)).length, w('count_new')]]
+        : [[foc.length, w('count_focus')], [foc.filter(exists).length, w('count_exist')], [foc.filter((p) => !exists(p) && p.status !== 'removed').length, w('count_planned')]];
+      ['.n1', '.n2', '.n3'].forEach((c, i) => { const el = $(c, sec); if (n[i]) { $('b', el).textContent = n[i][0]; $('span', el).textContent = n[i][1]; } });
+      $('.prev', sec).disabled = si === 0; $('.next', sec).disabled = si === steps.length - 1;
+      sec.querySelectorAll('.ticks button').forEach((b, i) => { if (i === si) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
+      rulerBox.querySelectorAll('.rm').forEach((g, i) => { g.classList.toggle('cur', i === si); g.classList.toggle('past', i < si); });
+      sec.querySelectorAll('.bom tbody tr').forEach((tr) => { const p = byId.get(tr.dataset.id); tr.hidden = !visible(p) || !inFocus(p, si); });
+      $('.bom-n', sec).textContent = `${foc.length} / ${SP.length} · ${w('step_word')} ${st.n}`;
+      markSel();
+    }
+
+    // Step controls: buttons, direct choice, the arrow keys (on the sheet the reader is at), and play, which is also pause.
+    $('.ticks', sec).innerHTML = steps.map((s, i) => `<li><button type="button" data-si="${i}" aria-label="${esc(w('step_word') + ' ' + s.n + (timeline ? ', ' + s.when : '') + ': ' + s.title)}">${esc(s.n)}</button></li>`).join('');
+    $('.ticks', sec).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(d, +b.dataset.si); });
+    $('.prev', sec).addEventListener('click', () => go(d, d.SI - 1));
+    $('.next', sec).addEventListener('click', () => go(d, d.SI + 1));
+    $('.play', sec).addEventListener('click', () => play(d, !d.playT));
+    rulerBox.addEventListener('click', (e) => { const g = e.target.closest('.rm'); if (g) go(d, +g.dataset.si); });
+    $('.cap-list', sec).addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) select(b.dataset.id, b); });
+    // A timeline counts what was there at the date and what came; the planned counter belongs to the other drawings.
+    if (timeline) $('.n3', sec).remove();
+    $('figcaption', sec).innerHTML = rich(timeline ? w('caption_time') : w('caption'));
+
+    // Legend: the designator letters and the status marks this sheet uses.
+    $('.lg-kinds', sec).innerHTML = K.filter((k) => SP.some((p) => p.kind === k.kind)).map((k) => `<dt>${esc(k.letter)}</dt><dd>${esc(k.label)}</dd>`).join('');
+    $('.lg-status', sec).innerHTML = ['built', 'in-progress', 'planned', 'outlook', 'removed'].filter((s) => SP.some((p) => p.status === s))
+      .map((s) => `<dt><span class="sw st-${s}"></span></dt><dd>${esc(w('st_' + s))}${s === 'built' || w('tag_' + s).toLowerCase() === w('st_' + s).toLowerCase() ? '' : ' · ' + esc(w('tag_' + s))}</dd>`).join('');
+
+    // Parts list: the same facts as the drawing, as a table. Each row has a real button. Open on the first drawing sheet.
+    $('.bom', sec).open = first;
+    $('.bom tbody', sec).innerHTML = SP.map((p) => `<tr data-id="${p.id}"><td class="r"><button type="button" aria-label="${esc(p.ref + ', ' + p.name)}">${esc(p.ref)}</button></td><td>${esc(p.name)}</td><td class="m">${esc(p.kind)}</td><td class="m">${esc(areaById.get(areaOf(p)).name)}</td><td><span class="stt st-${p.status}">${esc(w('st_' + p.status))}</span></td><td class="m">${esc(p.source)}</td></tr>`).join('');
+    $('.bom tbody', sec).addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) select(b.closest('tr').dataset.id, b); });
+
+    let rz = 0, lastW = 0;
+    new ResizeObserver(() => {
+      const cw = Math.floor(svgBox.clientWidth);
+      if (cw === lastW) return;
+      lastW = cw; clearTimeout(rz); rz = setTimeout(render, 80);
+    }).observe(svgBox);
+    d.render = () => { lastW = Math.floor(svgBox.clientWidth); render(); };
+    d.apply = apply;
+    return d;
   }
 
-  // One selection of a step moves everything: the drawing, the caption, the counters and the parts list.
-  function apply(si) {
-    SI = si;
-    const st = S[si], sv = $('#sv'), G = GEO;
-    const shown = P.filter(visible), foc = shown.filter((p) => inFocus(p, si));
-    sv.querySelectorAll('.chip').forEach((g) => g.classList.toggle('off', !inFocus(byId.get(g.dataset.id), si)));
-    let wires = '';
-    for (const e of PAIRS[si].values()) if (LO.adj(e.a, e.b)) wires += `<g class="wire${e.live ? '' : ' pl'}">${wireSvg(G, e)}</g>`;
-    $('#wires').innerHTML = wires;
-    for (const a of A) sv.querySelector(`[data-flags="${a.id}"]`).innerHTML = flagsSvg(G, a.id, si);
-    sv.setAttribute('aria-label', `${w('step_word')} ${st.n} / ${S.length}: ${st.title}. ${foc.map((p) => p.ref + ' ' + p.name).join(', ')}.`);
-    $('#cap-k').textContent = `${w('step_word')} ${st.n} / ${S.length}`;
-    $('#cap-t').textContent = st.title;
-    $('#cap-p').innerHTML = rich(st.text);
-    $('#cap-s').textContent = `${w('source_word')}: ${st.source}`;
-    $('#n-focus').textContent = foc.length;
-    $('#n-exist').textContent = foc.filter(exists).length;
-    $('#n-planned').textContent = foc.filter((p) => !exists(p) && p.status !== 'removed').length;
-    $('#st-prev').disabled = si === 0; $('#st-next').disabled = si === S.length - 1;
-    document.querySelectorAll('#st-ticks button').forEach((b, i) => { if (i === si) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); });
-    document.querySelectorAll('#bom-body tr').forEach((tr) => { const p = byId.get(tr.dataset.id); tr.hidden = !visible(p) || !inFocus(p, si); });
-    $('#bom-n').textContent = `${foc.length} / ${P.length} · ${w('step_word')} ${st.n}`;
-    markSel();
-  }
+  // The sheets, made from the templates in the order of sheets.tsv. The page numbers them itself.
+  const host = $('#sheets'), DRAW = [];
+  const stepped = SH.filter((s) => s.kind !== 'notes');
+  const sheetOf = (s) => (SHEETS && s.sheet) || stepped[0].id;
+  SH.forEach((sh, i) => {
+    const sec = document.getElementById(sh.kind === 'notes' ? 't-notes' : 't-drawing').content.firstElementChild.cloneNode(true);
+    sec.id = 'sheet-' + sh.id;
+    sec.setAttribute('aria-labelledby', 'h-' + sh.id);
+    $('h2', sec).id = 'h-' + sh.id;
+    $('h2', sec).innerHTML = rich(sh.title);
+    $('.lead', sec).innerHTML = rich(sh.lead);
+    $('.sheet-no', sec).textContent = `${w('sheet_word')} ${i + 1} / ${SH.length}`;
+    host.appendChild(sec);
+  });
+  document.querySelectorAll('[data-w]').forEach((el) => { el.innerHTML = rich(w(el.dataset.w)); });
+  document.querySelectorAll('[data-w-aria]').forEach((el) => { el.setAttribute('aria-label', w(el.dataset.wAria)); });
+  SH.forEach((sh) => { if (sh.kind !== 'notes') DRAW.push(makeDrawing(sh, $('#sheet-' + sh.id), S.filter((s) => sheetOf(s) === sh.id), !DRAW.length)); });
+  $('#idx').innerHTML = SH.map((sh, i) => `<li><a href="#sheet-${sh.id}"><b>${i + 1}</b>${esc(sh.title.replace(/`/g, ''))}</a></li>`).join('');
+  document.querySelectorAll('#st-hide, .cap-n .pl, .lg-pl').forEach((el) => { el.hidden = !anyMissing; });
 
-  // One selection of a part marks it in the drawing and in the parts list, and opens its card.
+  // One selection of a part marks it on every sheet and in every list, and opens its card.
   function markSel() {
-    const sv = $('#sv'), rel = new Set();
+    const rel = new Set();
     for (const l of L) { if (l.from === SEL) rel.add(l.to); if (l.to === SEL) rel.add(l.from); }
-    sv.classList.toggle('focusing', !!SEL);
-    sv.querySelectorAll('.chip').forEach((g) => {
-      g.classList.toggle('sel', g.dataset.id === SEL);
-      g.classList.toggle('rel', rel.has(g.dataset.id));
-      g.setAttribute('aria-pressed', String(g.dataset.id === SEL));
-    });
-    document.querySelectorAll('#bom-body tr').forEach((tr) => tr.classList.toggle('sel', tr.dataset.id === SEL));
+    for (const d of DRAW) {
+      if (!d.svg) continue;
+      d.svg.classList.toggle('focusing', !!SEL);
+      d.svg.querySelectorAll('.chip').forEach((g) => {
+        g.classList.toggle('sel', g.dataset.id === SEL);
+        g.classList.toggle('rel', rel.has(g.dataset.id));
+        g.setAttribute('aria-pressed', String(g.dataset.id === SEL));
+      });
+    }
+    document.querySelectorAll('.bom tbody tr').forEach((tr) => tr.classList.toggle('sel', tr.dataset.id === SEL));
+    document.querySelectorAll('.cap-list button[data-id]').forEach((b) => b.classList.toggle('sel', b.dataset.id === SEL));
   }
   function select(id, opener) {
     if (opener) OPENER = opener;
@@ -753,8 +999,9 @@ n	title	text	parts	source
     if (!SEL) return;
     const id = SEL;
     SEL = null; $('#card').hidden = true; markSel();
-    // Focus goes back to where the reader was: the opener, or the part's block if the opener is gone.
-    const back = OPENER && document.contains(OPENER) && !OPENER.closest('[hidden]') ? OPENER : document.querySelector(`.chip[data-id="${id}"]`);
+    // Focus goes back to where the reader was: the opener, or the part's block on the sheet the reader is at.
+    const here = active();
+    const back = OPENER && document.contains(OPENER) && !OPENER.closest('[hidden]') ? OPENER : (here && here.svg && here.svg.querySelector(`.chip[data-id="${id}"]`)) || document.querySelector(`.chip[data-id="${id}"]`);
     OPENER = null;
     if (back) back.focus();
   }
@@ -781,25 +1028,38 @@ n	title	text	parts	source
   }
   const goBtn = (p) => `<button type="button" data-id="${p.id}">${esc(p.ref + ' ' + p.name)}</button>`;
 
-  // Step controls: buttons, direct choice, the arrow keys, and a play button that is also the pause button.
-  const play = (on) => {
-    clearInterval(playT); playT = 0;
-    if (on) playT = setInterval(() => { if (SI < S.length - 1) apply(SI + 1); if (SI === S.length - 1) play(false); }, 4000);
-    $('#st-play').setAttribute('aria-pressed', String(on));
-    $('#st-play-t').textContent = on ? '❚❚ ' + w('pause') : '▶ ' + w('play');
-  };
-  const go = (si) => { play(false); if (si >= 0 && si < S.length) apply(si); };
-  $('#st-ticks').innerHTML = S.map((s, i) => `<li><button type="button" data-si="${i}" aria-label="${esc(w('step_word') + ' ' + s.n + ': ' + s.title)}">${esc(s.n)}</button></li>`).join('');
-  $('#st-ticks').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) go(+b.dataset.si); });
-  $('#st-prev').addEventListener('click', () => go(SI - 1));
-  $('#st-next').addEventListener('click', () => go(SI + 1));
-  $('#st-play').addEventListener('click', () => { const on = !playT; if (on && SI === S.length - 1) apply(0); play(on); });
+  // The arrow keys step the sheet that holds the focus, or else the drawing sheet that fills most of the window.
+  function active() {
+    const s = document.activeElement && document.activeElement.closest ? document.activeElement.closest('.sheet') : null;
+    const hit = s && DRAW.find((d) => d.sec === s);
+    if (hit) return hit;
+    let best = DRAW[0], most = 0;
+    for (const d of DRAW) {
+      const r = d.sec.getBoundingClientRect(), h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+      if (h > most) { most = h; best = d; }
+    }
+    return best;
+  }
+  // Only one sheet plays at a time.
+  function play(d, on) {
+    for (const x of DRAW) {
+      clearInterval(x.playT); x.playT = 0;
+      $('.play', x.sec).setAttribute('aria-pressed', 'false');
+      $('.play-t', x.sec).textContent = '▶ ' + w('play');
+    }
+    if (!on) return;
+    if (d.SI === d.steps.length - 1) d.apply(0);
+    d.playT = setInterval(() => { if (d.SI < d.steps.length - 1) d.apply(d.SI + 1); if (d.SI === d.steps.length - 1) play(d, false); }, 4000);
+    $('.play', d.sec).setAttribute('aria-pressed', 'true');
+    $('.play-t', d.sec).textContent = '❚❚ ' + w('pause');
+  }
+  const go = (d, si) => { play(d, false); if (si >= 0 && si < d.steps.length) d.apply(si); };
   $('#card-x').addEventListener('click', unselect);
   const setHide = (on) => {
     HIDE = on; store('hide', on ? '1' : '0');
     $('#st-hide').setAttribute('aria-pressed', String(on));
     if (SEL && !visible(byId.get(SEL))) unselect();
-    render();
+    DRAW.forEach((d) => d.render());
   };
   $('#st-hide').addEventListener('click', () => setHide(!HIDE));
   $('#st-hide').setAttribute('aria-pressed', String(HIDE));
@@ -819,36 +1079,24 @@ n	title	text	parts	source
     if (e.key === 'Escape') { unselect(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if ((e.key === 'h' || e.key === 'H') && anyMissing) setHide(!HIDE);
-    if (e.key === 'ArrowLeft') { e.preventDefault(); go(SI - 1); }
-    if (e.key === 'ArrowRight') { e.preventDefault(); go(SI + 1); }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      const d = active();
+      go(d, d.SI + (e.key === 'ArrowLeft' ? -1 : 1));
+    }
   });
-
-  // Legend: the designator letters of this subject, and only the status marks the page uses.
-  $('#lg-kinds').innerHTML = K.filter((k) => P.some((p) => p.kind === k.kind)).map((k) => `<dt>${esc(k.letter)}</dt><dd>${esc(k.label)}</dd>`).join('');
-  $('#lg-status').innerHTML = ['built', 'in-progress', 'planned', 'outlook', 'removed'].filter((s) => P.some((p) => p.status === s))
-    .map((s) => `<dt><span class="sw st-${s}"></span></dt><dd>${esc(w('st_' + s))}${s === 'built' || w('tag_' + s).toLowerCase() === w('st_' + s).toLowerCase() ? '' : ' · ' + esc(w('tag_' + s))}</dd>`).join('');
-
-  // Parts list: the same facts as the drawing, as a table. Each row has a real button.
-  $('#bom-body').innerHTML = P.map((p) => `<tr data-id="${p.id}"><td class="r"><button type="button" aria-label="${esc(p.ref + ', ' + p.name)}">${esc(p.ref)}</button></td><td>${esc(p.name)}</td><td class="m">${esc(p.kind)}</td><td class="m">${esc(areaById.get(p.area).name)}</td><td><span class="stt st-${p.status}">${esc(w('st_' + p.status))}</span></td><td class="m">${esc(p.source)}</td></tr>`).join('');
-  $('#bom-body').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) select(b.closest('tr').dataset.id, b); });
 
   // Title block and notes: every count is computed from the tables, never typed.
   const nExist = P.filter(exists).length, missing = P.filter((p) => !exists(p) && p.status !== 'removed'), assumed = P.filter((p) => p.assumed);
-  $('#tb-parts').textContent = anyMissing ? `${nExist} ${w('count_exist')} \u00b7 ${missing.length} ${w('count_planned')}` : String(P.length);
+  $('#tb-parts').textContent = anyMissing ? `${nExist} ${w('count_exist')} · ${missing.length} ${w('count_planned')}` : String(P.length);
+  $('#tb-sheets').textContent = String(SH.length);
   $('#note-n').textContent = `${P.length} / ${L.length} / ${S.length}`;
   $('#note-missing').innerHTML = missing.map((p) => `<li>${goBtn(p)} · ${esc(w('st_' + p.status))}<br><span class="src">${esc(p.source)}</span></li>`).join('') || `<li>${esc(w('none'))}</li>`;
   $('#note-assumed').innerHTML = assumed.map((p) => `<li>${goBtn(p)}: ${rich(p.assumed)}</li>`).join('') || `<li>${esc(w('none'))}</li>`;
   document.querySelector('.notes').addEventListener('click', (e) => { const b = e.target.closest('button[data-id]'); if (b) select(b.dataset.id, b); });
 
-  let rz = 0, lastW = 0;
-  new ResizeObserver(() => {
-    const cw = Math.floor(svgBox.clientWidth);
-    if (cw === lastW) return;
-    lastW = cw; clearTimeout(rz); rz = setTimeout(render, 80);
-  }).observe(svgBox);
-  play(false);
-  lastW = Math.floor(svgBox.clientWidth);
-  render();
+  play(DRAW[0], false);
+  DRAW.forEach((d) => d.render());
 })();
 </script>
 </body>
