@@ -1,0 +1,6 @@
+id	title	lead	group	kind
+parts	What the shop is made of	Each block is one part of the shop, in the area where it does its job. Press the arrow buttons, tap a step number or use the arrow keys to go through the areas one at a time; the card beside the drawing tells each step in words. Tap a part to read what it does, what it talks to and where that fact comes from.		schematic
+order	One order, from basket to parcel	The parts that handle one order, in the order in which the order reaches them. A lit block acts at this step; the card names it and says what it does.		schematic
+growth	How the shop grew	The shop was not built at once. The ruler shows the dates on one scale. At each step the drawing holds the parts that existed at that date: the parts that came then have a thick outline, and a part that had left is struck through.		timeline
+runs	Where each part runs	The same parts again, grouped by the place where they run instead of by their job. This is the view for whoever keeps the machines going.	runs	schematic
+notes	Notes	What this page is made from, which parts are only planned, what was assumed and what was left out. Read this before you rely on a detail.		notes
