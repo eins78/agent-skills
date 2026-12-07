@@ -19,9 +19,9 @@ sheet_word	Sheet
 step_word	Step
 index	Sheets
 step_parts	In this step
-all_parts	every part of this sheet
-arrived	came at this date
-left	left at this date
+all_parts	every part on this sheet
+arrived	new at this date
+left	retired at this date
 prev	Previous step
 next	Next step
 play	Play the steps
@@ -37,7 +37,7 @@ count_planned	not built yet
 count_present	parts at this date
 count_new	new at this date
 caption	How to read the drawing: a box is an area of the shop, with a zone reference from the frame (A1, B2). A block is one part; the letter of its designator is its kind and the number counts the parts of that kind. An arrow joins two areas that are neighbours on the sheet and carries the labels of the messages between them. A flag at the foot of a box names an area that is not a neighbour. A hatched box is an area the shop uses but does not own. A label in [brackets] belongs to a link that does not exist today: it is planned, or it was removed.
-caption_time	How to read the timeline: the ruler runs from the first date to the last on one scale, with a tick for each year, or for each month when the history spans less than two years; each numbered mark is a step. The drawing under it holds the parts that existed at the date of the step. A block with a thick outline came at that date, a faint block came later, and a block that is struck through had left. Boxes, wires and flags read as on the other drawings.
+caption_time	How to read the timeline: the ruler runs from the first date to the last on one scale, with a tick for each year, or for each month when the history spans less than two years. Each numbered mark is a step. The drawing below the ruler shows the parts that existed at the date of the step. A block with a thick outline is new at that date, a faint block comes later, and a struck-through block has been retired. Boxes, wires and flags mean the same as on the other drawings.
 legend_designators	Designators
 legend_status	Status of a part
 legend_lines	Lines
