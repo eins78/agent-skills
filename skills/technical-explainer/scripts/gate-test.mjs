@@ -70,10 +70,32 @@ const BUILD_LINES = readFileSync(BUILD, 'utf8').trimEnd().split('\n').length
  */
 const withColumn = (text, at, head, value) => `${text.trimEnd().split('\n').map((line, i) => { const c = line.split('\t'); c.splice(at, 0, i ? value : head); return c.join('\t') }).join('\n')}\n`
 
-/** A part row that is valid as it stands; cases override single cells. */
+/** A part row that is valid as it stands, in the starter's column order; cases override single cells. */
 const part = (/** @type {Partial<Record<string, string>>} */ over = {}) => {
-  const p = { id: 'extra', name: 'Extra part', kind: 'service', area: 'orders', what: 'Does one more thing.', detail: '', status: 'built', assumed: '', source: 'shop/extra.py:1', ...over }
-  return [p.id, p.name, p.kind, p.area, p.what, p.detail, p.status, p.assumed, p.source]
+  const p = { id: 'extra', name: 'Extra part', kind: 'service', area: 'orders', what: 'Does one more thing.', detail: '', status: 'built', assumed: '', runs: '', source: 'shop/extra.py:1', ...over }
+  return [p.id, p.name, p.kind, p.area, p.what, p.detail, p.status, p.assumed, p.runs, p.source]
+}
+
+/**
+ * Removes the columns named from a table text.
+ * @param {string} text @param {string[]} names
+ */
+const withoutColumns = (text, names) => {
+  const rows = text.trimEnd().split('\n').map((line) => line.split('\t'))
+  const keep = rows[0].map((h, i) => (names.includes(h) ? -1 : i)).filter((i) => i >= 0)
+  return `${rows.map((r) => keep.map((i) => r[i]).join('\t')).join('\n')}\n`
+}
+
+/**
+ * Turns a copy of the starter into a page as made with 5.1.0: no sheets.tsv and no block for it,
+ * one sequence of steps (the steps of the first sheet), no sheet, when or runs column.
+ * @param {string} dir
+ */
+function asBefore(dir) {
+  rmSync(join(dir, 'data/sheets.tsv'))
+  edit(dir, PAGE, (s) => s.replace(/<script type="text\/tab-separated-values" id="tsv-sheets">[\s\S]*?<\/script>\n/, ''))
+  edit(dir, 'data/steps.tsv', (s) => withoutColumns(s.split('\n').filter((l, i) => i === 0 || l.startsWith('parts\t')).join('\n'), ['sheet', 'when']))
+  edit(dir, 'data/parts.tsv', (s) => withoutColumns(s, ['runs']))
 }
 
 /**
@@ -126,9 +148,32 @@ const CASES = [
   { check: 'refs', name: 'a link to a part that does not exist', break: (d) => addRow(d, 'links', ['basket', 'ghost', 'haunts', 'shop/basket/checkout.py:1']) },
   { check: 'refs', name: 'a step names a part that does not exist', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('catalogue basket stock-ledger', 'catalogue basket ghost')) },
   { check: 'refs', name: 'the same link twice', break: (d) => addRow(d, 'links', ['catalogue', 'basket', 'add to basket', 'shop/catalogue/build.py:64']) },
-  { check: 'steps', name: 'a step number is skipped', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace(/^3\t/m, '4\t')) },
-  { check: 'reach', name: 'a part that is in no step', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('\t*\t', '\tcatalogue\t')) },
-  { check: 'source', name: 'a part with no source', break: (d) => addRow(d, 'parts', [...part().slice(0, 8), '']) },
+  { check: 'steps', name: 'a step number is skipped', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace(/^order\t3\t/m, 'order\t4\t')) },
+  { check: 'steps', name: 'a page without sheets.tsv skips a step number', break: (d) => { asBefore(d); edit(d, 'data/steps.tsv', (s) => s.replace(/^3\t/m, '4\t')) } },
+  { check: 'reach', name: 'a part that is in no step', break: (d) => { edit(d, 'data/steps.tsv', (s) => s.replaceAll('\t*\t', '\tcatalogue\t')); addRow(d, 'parts', part()) } },
+  { check: 'reach', name: 'a part that a * reaches only on a sheet where it has no place', break: (d) => { edit(d, 'data/steps.tsv', (s) => s.replace(/^parts\t1\t(.*)\t\*\t/m, 'parts\t1\t$1\tcatalogue\t')); addRow(d, 'parts', part()) } },
+  { check: 'sheets', name: 'a sheet of an unknown kind', break: (d) => edit(d, 'data/sheets.tsv', (s) => s.replace('\ttimeline\n', '\tgallery\n')) },
+  { check: 'sheets', name: 'the notes sheet is not last', break: (d) => edit(d, 'data/sheets.tsv', (s) => { const [head, ...rows] = s.trimEnd().split('\n'); return `${[head, rows.at(-1), ...rows.slice(0, -1)].join('\n')}\n` }) },
+  { check: 'sheets', name: 'no notes sheet', break: (d) => edit(d, 'data/sheets.tsv', (s) => s.replace(/^notes\t.*\n/m, '')) },
+  { check: 'sheets', name: 'a step on a sheet that does not exist', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace(/^order\t1\t/m, 'ghost\t1\t')) },
+  { check: 'sheets', name: 'a step on the notes sheet', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace(/^order\t1\t/m, 'notes\t1\t')) },
+  { check: 'sheets', name: 'a drawing sheet with no step', break: (d) => edit(d, 'data/sheets.tsv', (s) => s.replace(/^notes\t/m, 'extra\tExtra\tA sheet with nothing on it.\t\tschematic\nnotes\t')) },
+  { check: 'sheets', name: 'several drawing sheets and no sheet column', break: (d) => edit(d, 'data/steps.tsv', (s) => withoutColumns(s, ['sheet'])) },
+  { check: 'sheets', name: 'a group that is not a column of parts.tsv', break: (d) => edit(d, 'data/sheets.tsv', (s) => s.replace('\truns\tschematic', '\tplace\tschematic')) },
+  { check: 'sheets', name: 'a part in a step of a group sheet has no place there', break: (d) => edit(d, 'data/parts.tsv', (s) => s.replace(/^(catalogue\t.*)\tserver\t/m, '$1\t\t')) },
+  { check: 'sheets', name: 'a part leaves a schematic', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('\tpayment carrier\t\t', '\tpayment -carrier\t\t')) },
+  { check: 'sheets', name: 'a part leaves a timeline before it came', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('\tpick-list\t2024-02', '\tpick-list -stock-sync\t2024-02')) },
+  { check: 'sheets', name: 'a timeline step names all parts', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('\tpick-list\t2024-02', '\t*\t2024-02')) },
+  { check: 'dates', name: 'a timeline step without a date', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('\t2024-02\t', '\t\t')) },
+  { check: 'dates', name: 'a timeline date that is not a date', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('\t2024-02\t', '\tspring 2024\t')) },
+  { check: 'dates', name: 'a timeline that goes back in time', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('\t2024-02\t', '\t2018-02\t')) },
+  { check: 'refs', name: 'a part that does not exist leaves a timeline', break: (d) => edit(d, 'data/steps.tsv', (s) => s.replace('-paper-form', '-ghost')) },
+  { check: 'values', name: 'a group column names an area that does not exist', break: (d) => edit(d, 'data/parts.tsv', (s) => s.replace(/^(basket\t.*)\tserver\t/m, '$1\tattic\t')) },
+  { check: 'sheet-number', name: 'a sheet lead names another sheet by its number', break: (d) => edit(d, 'data/sheets.tsv', (s) => s.replace('This is the view', 'Sheet 1 shows the jobs. This is the view')) },
+  { check: 'sheet-number', name: 'a page word names a sheet by its number', break: (d) => edit(d, 'data/page.tsv', (s) => s.replace(/^lead\t/m, 'lead\tSheet 3 is the timeline. ')) },
+  { check: 'files', name: 'the page reads sheets.tsv, and it is missing', break: (d) => rmSync(join(d, 'data/sheets.tsv')) },
+  { check: 'blocks', name: 'sheets.tsv exists, and the page has no block for it', break: (d) => edit(d, PAGE, (s) => s.replace('id="tsv-sheets"', 'id="tsv-pages"')) },
+  { check: 'source', name: 'a part with no source', break: (d) => addRow(d, 'parts', part({ source: '' })) },
   { check: 'source', name: 'a link with no source', break: (d) => addRow(d, 'links', ['basket', 'mailer', 'receipt', '']) },
   { check: 'assumed', name: 'a source that admits a guess', break: (d) => addRow(d, 'parts', part({ source: 'inferred from the folder name' })) },
   { check: 'assumed', name: 'a source with a question mark', break: (d) => addRow(d, 'links', ['basket', 'mailer', 'receipt', 'shop/mail/send.py?']) },
@@ -261,6 +306,36 @@ for (const h of HONEST) {
   edit(dir, 'data/links.tsv', (s) => withColumn(s, 3, 'status', 'planned'))
   const r = build([dir])
   report(r.code === 0, `an extra column and a link status build${r.code === 0 ? '' : `\n${r.out}`}`)
+  rmSync(dir, { recursive: true, force: true })
+}
+{
+  // A page made before sheets.tsv existed (5.1.0) builds as before. A typed "Sheet 1" is not checked there,
+  // because such a page has no index and its sheets do not move.
+  const dir = freshCopy()
+  asBefore(dir)
+  edit(dir, 'data/page.tsv', (s) => s.replace(/^lead\t/m, 'lead\tSheet 1 shows the parts. '))
+  const r = build([dir])
+  const ok = r.code === 0 && /^ok: 14 parts, 19 links, 5 steps, 5 areas; 3 boundary terms;/m.test(r.out)
+  report(ok, `a page without sheets.tsv builds as before${ok ? '' : `\n${r.out}`}`)
+  const again = build([dir, '--check'])
+  report(again.code === 0, `a page without sheets.tsv is up to date after its build${again.code === 0 ? '' : `\n${again.out}`}`)
+  rmSync(dir, { recursive: true, force: true })
+}
+{
+  // One drawing sheet and the notes: the steps need no sheet column.
+  const dir = freshCopy()
+  edit(dir, 'data/sheets.tsv', (s) => s.split('\n').filter((l, i) => i === 0 || /^(parts|notes)\t/.test(l)).join('\n'))
+  edit(dir, 'data/steps.tsv', (s) => withoutColumns(s.split('\n').filter((l, i) => i === 0 || l.startsWith('parts\t')).join('\n'), ['sheet']))
+  const r = build([dir])
+  report(r.code === 0 && r.out.includes('2 sheets'), `one drawing sheet needs no sheet column${r.code === 0 ? '' : `\n${r.out}`}`)
+  rmSync(dir, { recursive: true, force: true })
+}
+{
+  // A timeline may mix a year, a month and a day, as long as it goes forward.
+  const dir = freshCopy()
+  edit(dir, 'data/steps.tsv', (s) => s.replace('\t2019-03\t', '\t2019\t').replace('\t2022-06\t', '\t2022-06-14\t'))
+  const r = build([dir])
+  report(r.code === 0, `a timeline with a year, a month and a day builds${r.code === 0 ? '' : `\n${r.out}`}`)
   rmSync(dir, { recursive: true, force: true })
 }
 {
