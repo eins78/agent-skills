@@ -39,7 +39,9 @@ State the subject, the two readers (one needs the gist, one must judge the detai
 - [ ] What is it made of?                               → schematic, a step per area
 - [ ] How does one request, order or change move?       → schematic, a step per moment
 - [ ] How did it grow?                                  → timeline, a step per dated change
-- [ ] Where does it run, or who acts on which part?     → schematic grouped by another column
+- [ ] Where does it run, or who acts on which part?     → schematic grouped by another column,
+                                                          or a step per station when who acts
+                                                          changes with the moment, not the part
 - [ ] What is planned, and in which order?              → schematic, a step per delivery
 - [ ] (a question this subject adds)
 ```
@@ -150,7 +152,7 @@ Each item is a thing you did, with its evidence in your report. None can be answ
 ```
 - [ ] build.mjs exits 0 (with --verify-sources where a repository exists); the output line is in the report
 - [ ] The page was opened at 390 px width in light AND in dark, every step of every sheet: no sideways scroll of the body, no cut text
-- [ ] Every control was used with the keyboard only: step, open a part, close it, the hide switch
+- [ ] Every control was used with the keyboard only: step, open a part, close it, the hide switch (the page shows it only when a part does not exist today)
 - [ ] The browser console is empty, and the page loaded nothing from another host
 - [ ] An agent that did not write the page checked every fact against its source (brief: `${CLAUDE_SKILL_DIR}/references/review.md`)
 - [ ] What the fact-check found is fixed in the tables, and the build ran again
