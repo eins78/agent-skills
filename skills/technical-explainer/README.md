@@ -127,7 +127,7 @@ The three new entries under "Known gaps" are what the run could not solve inside
 
 **The framing test.** Two agents got the same request for an invented subject (a loan model: five states, a design with five checks, six deliveries numbered 0 to 5, 14 differences, property tests, code in two repositories, a steering group that decides). Each did only the framing step. One sample per arm, so this shows a direction and proves little.
 
-| | With 1.0.0-beta.2 | With this change |
+| | With 1.0.0-beta.2 | With 1.0.0-beta.3 |
 |---|---|---|
 | Sources in two repositories | A workaround: `--verify-sources ..` on the parent folder with the repository name in each path. A commit cannot be cited that way | `--verify-sources web=../web --verify-sources jobs=../jobs`, cells `web:src/…:41` |
 | A sheet for the states | "How does one loan move today", one step per moment | The same, with a last step for the moves that change no state, and the states in two areas (open, closed) |
