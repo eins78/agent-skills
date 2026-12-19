@@ -6,6 +6,9 @@
  *   node build.mjs <dir>                          check, then embed into the page
  *   node build.mjs <dir> --check                  check only; also fails when the page is out of date
  *   node build.mjs <dir> --verify-sources <repo>  also prove that every cited path and commit exists in <repo>
+ *   node build.mjs <dir> --verify-sources <repo> --verify-sources <name>=<repo2>
+ *                                                 a system in several repositories: a source written as
+ *                                                 <name>:path:line is checked in <repo2>, every other one in <repo>
  *   node build.mjs <dir> --page <file>            name the page, if <dir> holds more than one .html file
  *   node build.mjs --list-checks                  print the id of every check
  *
@@ -108,14 +111,31 @@ if (args.includes('--list-checks')) {
 /** @param {string} flag @returns {string | undefined} */
 const option = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined)
 const checkOnly = args.includes('--check')
-const repoArg = option('--verify-sources')
+/** @param {string} flag @returns {string[]} every value of a flag that may be given more than once */
+const options = (flag) => args.flatMap((a, i) => (a === flag && args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? [args[i + 1]] : []))
+/**
+ * A repository of --verify-sources. The value `name=path` names it, and a source cell cites it as `name:path:line`.
+ * A value without a name is the default repository, for every source without such a prefix.
+ * @typedef {{ name: string, arg: string, root: string }} Repo
+ */
+const REPO_NAME = /^[a-z][a-z0-9-]*$/
+/** @type {Repo[]} */
+const repos = options('--verify-sources').map((arg) => {
+  const eq = arg.indexOf('=')
+  const name = eq > 0 && REPO_NAME.test(arg.slice(0, eq)) ? arg.slice(0, eq) : ''
+  return { name, arg, root: resolve(name ? arg.slice(eq + 1) : arg) }
+})
+const repoFlags = args.filter((a) => a === '--verify-sources').length
 const pageArg = option('--page')
 const dirArg = args.find((a, i) => !a.startsWith('--') && !['--verify-sources', '--page'].includes(args[i - 1] ?? ''))
 // A mistyped flag must not pass in silence: --verify-source would skip the check it was meant to add.
 const unknown = args.filter((a) => a.startsWith('--') && !FLAGS.includes(a))
 if (unknown.length) console.error(`unknown option: ${unknown.join(', ')}`)
-if (unknown.length || !dirArg || (args.includes('--verify-sources') && !repoArg) || (args.includes('--page') && !pageArg)) {
-  console.error('usage: node build.mjs <dir> [--check] [--verify-sources <repo>] [--page <file>] | --list-checks')
+// Two repositories with one name (or two without a name) would make a source ambiguous.
+const sameName = new Set(repos.map((r) => r.name)).size !== repos.length
+if (sameName) console.error('--verify-sources: each repository needs its own name (name=path), and only one may have no name')
+if (unknown.length || !dirArg || repoFlags !== repos.length || sameName || (args.includes('--page') && !pageArg)) {
+  console.error('usage: node build.mjs <dir> [--check] [--verify-sources [<name>=]<repo>]… [--page <file>] | --list-checks')
   process.exit(2)
 }
 const DIR = resolve(dirArg)
@@ -431,18 +451,16 @@ if (pagePath) {
 // ---- sources (optional): every cited path and commit exists ----
 
 /**
- * @param {string} repo
+ * @param {Repo[]} given the repositories of --verify-sources
  * @returns {{ paths: number, commits: number, links: number, words: number, labels: number }}
  */
-function verifySources(repo) {
-  const root = resolve(repo)
+function verifySources(given) {
   const count = { paths: 0, commits: 0, links: 0, words: 0, labels: 0 }
-  if (!existsSync(root)) {
-    bad('sources', repo, 'this folder does not exist')
-    return count
-  }
-  /** @param {string[]} gitArgs @returns {boolean} */
-  const git = (gitArgs) => {
+  for (const r of given) if (!existsSync(r.root)) bad('sources', r.arg, 'this folder does not exist')
+  if (given.some((r) => !existsSync(r.root))) return count
+  const byName = new Map(given.map((r) => [r.name, r]))
+  /** @param {string} root @param {string[]} gitArgs @returns {boolean} */
+  const gitIn = (root, gitArgs) => {
     try {
       execFileSync('git', ['-C', root, ...gitArgs], { stdio: 'ignore' })
       return true
@@ -455,15 +473,24 @@ function verifySources(repo) {
   for (const name of NAMES) {
     if (!TABLES[name].sourced) continue
     for (const r of t[name].rows) {
-      for (const item of sourceItems(r.source)) {
-        if (LINK.test(item)) { count.links++; continue }
+      for (const cited of sourceItems(r.source)) {
+        if (LINK.test(cited)) { count.links++; continue }
+        // A source in words ("internal design note, revision 3") is allowed and cannot be proven here.
+        if (/\s/.test(cited)) { count.words++; continue }
+        // A prefix that names a repository (relay:src/queue.ts:41) sends the rest to that repository; every other source goes to the default one.
+        const pre = cited.match(/^([a-z][a-z0-9-]*):(.+)$/)
+        const named = pre ? byName.get(pre[1]) : undefined
+        const where = named ?? byName.get('')
+        if (!where) { bad('sources', at(name, r), `"${cited}" names none of the repositories given; pass its repository as name=path, or one repository without a name`); continue }
+        const item = named && pre ? pre[2] : cited
+        const { root, arg: repo } = where
+        /** @param {string[]} gitArgs */
+        const git = (gitArgs) => gitIn(root, gitArgs)
         if (COMMIT.test(item)) {
           count.commits++
           if (!git(['cat-file', '-e', `${item}^{commit}`])) bad('sources', at(name, r), `commit ${item} is not in ${repo}`)
           continue
         }
-        // A source in words ("internal design note, revision 3") is allowed and cannot be proven here.
-        if (/\s/.test(item)) { count.words++; continue }
         // A tag or a branch that git knows (v2.40.0) names a revision, as a commit does; a timeline cites it for a date.
         if (!item.includes('/') && !existsSync(resolve(root, item)) && git(['rev-parse', '--verify', '-q', `${item}^{commit}`])) { count.commits++; continue }
         const m = item.match(PATH)
@@ -490,7 +517,7 @@ function verifySources(repo) {
   }
   return count
 }
-const verified = repoArg ? verifySources(repoArg) : undefined
+const verified = repos.length ? verifySources(repos) : undefined
 
 // ---- stale, embed ----
 
@@ -509,11 +536,11 @@ if (checkOnly && pagePath && !problems.length && built !== html) {
 stopIfBad()
 
 const n = Object.fromEntries(NAMES.map((name) => [name, t[name].rows.length]))
-const ran = Object.keys(CHECKS).filter((id) => (id !== 'stale' || checkOnly) && (id !== 'sources' || repoArg) && (id !== 'sheet-number' || (hasSheets && sheetWord)))
+const ran = Object.keys(CHECKS).filter((id) => (id !== 'stale' || checkOnly) && (id !== 'sources' || repos.length) && (id !== 'sheet-number' || (hasSheets && sheetWord)))
 // The sheet count is computed here and on the page, never typed.
 const sheetCount = hasSheets ? `; ${n.sheets} sheets (${drawing.map((sh) => `${sh.id}: ${sh.kind}, ${stepsOf.get(sh.id)?.length ?? 0} steps`).join('; ')}; notes)` : ''
 console.log(`ok: ${n.parts} parts, ${n.links} links, ${n.steps} steps, ${n.areas} areas${sheetCount}; ${terms.length} boundary terms; ${ran.length} of ${Object.keys(CHECKS).length} checks ran`)
-if (verified) console.log(`sources: ${verified.paths} paths and ${verified.commits} commits or tags found in ${repoArg}; not checked: ${verified.links} links, ${verified.words} sources in words, ${verified.labels} revision labels`)
+if (verified) console.log(`sources: ${verified.paths} paths and ${verified.commits} commits or tags found in ${repos.map((r) => r.arg).join(', ')}; not checked: ${verified.links} links, ${verified.words} sources in words, ${verified.labels} revision labels`)
 else console.log('sources: not verified against a repository (run with --verify-sources <repo>)')
 if (checkOnly) process.exit(0)
 if (pagePath && built !== html) {
