@@ -502,7 +502,18 @@ function verifySources(given) {
         // A revision label that git knows (a tag, a branch, a commit) is checked there. Any other label (r2) is counted as not checked.
         if (rev && git(['rev-parse', '--verify', '-q', `${rev}^{commit}`])) {
           if (!git(['cat-file', '-e', `${rev}:${path}`])) { bad('sources', at(name, r), `path ${path} is not in ${repo} at ${rev}`); continue }
-          if (!existsSync(file)) continue
+          // The line is counted in the file as it was at that revision: the working tree may have moved on.
+          const lastAt = Number(to ?? from ?? 0)
+          if (lastAt) {
+            const key = `${root}\n${rev}:${path}`
+            if (!lineCounts.has(key)) {
+              let text = ''
+              try { text = execFileSync('git', ['-C', root, 'show', `${rev}:${path}`], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }) } catch { /* counted as empty: the line is then reported as missing */ }
+              lineCounts.set(key, text.split('\n').length - (text.endsWith('\n') ? 1 : 0))
+            }
+            if (lastAt > (lineCounts.get(key) ?? 0)) bad('sources', at(name, r), `${path} has no line ${lastAt} at ${rev}`)
+          }
+          continue
         } else if (rev) count.labels++
         if (!existsSync(file)) { bad('sources', at(name, r), `path ${path} is not in ${repo}`); continue }
         const last = Number(to ?? from ?? 0)

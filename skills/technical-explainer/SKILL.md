@@ -107,7 +107,7 @@ Copy `${CLAUDE_SKILL_DIR}/templates/` to the place of the new page: the starter 
 
 A planned part never looks built: its mark is a shape and a word, never colour alone. An undecided design is drawn as open, with a line that says what is open; the page does not ask for the decision. When a planned part is built, its row changes status and gets a new source.
 
-**A design ages from the day it is written.** When a design describes today's system ("today the client retries five times"), read that sentence against the code at the commit you name, also when the design is one day old. Where the two differ, the row cites both and its `assumed` cell says which says what. On the page this skill was last tested on, the app had changed a rule three hours after the design described it.
+**A design ages from the day it is written.** When a design describes today's system ("today the client retries five times"), read that sentence against the code at the commit you name, also when the design is one day old. Where the two differ, the row cites both and its `assumed` cell says which says what. On the page this skill was last tested on, the app had changed a rule on the same day that the design described it.
 
 **When someone else will decide about the design**, the page explains it and stops there. It names the decision that each open point belongs to, with the source of that link. Where the documents name no decision or no delivery for a point, the row says exactly that. The page repeats no recommendation as its own and adds none.
 

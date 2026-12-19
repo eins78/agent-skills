@@ -257,8 +257,11 @@ report(shipped.code === 0, `the shipped starter passes and is up to date${shippe
   try {
     execFileSync('git', ['init', '-q', second])
     cpSync(BUILD, join(second, 'svc/queue.ts'), { recursive: true })
+    cpSync(BUILD, join(second, 'svc/moved.ts'))
     execFileSync('git', ['-C', second, 'add', '-A'])
     execFileSync('git', ['-C', second, '-c', 'user.name=gate', '-c', 'user.email=gate@example.invalid', 'commit', '-q', '-m', 'second'])
+    // After the commit the working tree moves on: the file is one line long there.
+    writeFileSync(join(second, 'svc/moved.ts'), 'one line\n')
     made = true
   } catch { /* reported below */ }
   if (!repo || !made) report(false, 'git is not available, so the cases for several repositories cannot be proven')
@@ -278,8 +281,20 @@ report(shipped.code === 0, `the shipped starter passes and is up to date${shippe
     report(alone.code === 1 && sourcesLines(alone.out).length > 0, `[sources] a prefix whose repository was not given${alone.code === 1 ? '' : `: exit ${alone.code}\n${alone.out}`}`)
     const twice = build([good, '--check', '--verify-sources', repo, '--verify-sources', second])
     report(twice.code === 2 && twice.out.includes('usage:'), `two repositories without a name are refused as a usage error${twice.code === 2 ? '' : `: exit ${twice.code}\n${twice.out}`}`)
-    rmSync(good, { recursive: true, force: true })
-    rmSync(bad, { recursive: true, force: true })
+    // A source that ends in a commit is read at that commit, also for its line: the working tree may be shorter or longer.
+    const pinned = freshCopy()
+    addRow(pinned, 'parts', part({ source: 'second:svc/moved.ts:50@HEAD' }))
+    const p = build([pinned, '--check', ...two])
+    report(sourcesLines(p.out).length === 0, `a line that exists at the cited commit passes, though the working tree has moved on${sourcesLines(p.out).length ? `\n${p.out}` : ''}`)
+    const past = freshCopy()
+    addRow(past, 'parts', part({ source: `second:svc/moved.ts:${BUILD_LINES + 1}@HEAD` }))
+    const q = build([past, '--check', ...two])
+    report(q.code === 1 && sourcesLines(q.out).length === 1, `[sources] a line past the end of the file at the cited commit${q.code === 1 ? '' : `: exit ${q.code}\n${q.out}`}`)
+    const unpinned = freshCopy()
+    addRow(unpinned, 'parts', part({ source: 'second:svc/moved.ts:50' }))
+    const u = build([unpinned, '--check', ...two])
+    report(u.code === 1 && sourcesLines(u.out).length === 1, `[sources] the same line without a commit fails in the working tree${u.code === 1 ? '' : `: exit ${u.code}\n${u.out}`}`)
+    for (const d of [good, bad, pinned, past, unpinned]) rmSync(d, { recursive: true, force: true })
   }
   rmSync(dir, { recursive: true, force: true })
 }
