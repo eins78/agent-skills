@@ -1,0 +1,20 @@
+/* Phone overlay for marked-print.css: A5 pages with large type, for reading on
+   a phone screen. Loaded after marked-print.css, so it only overrides. */
+@page { size: A5; margin: 9mm 8mm 9mm 8mm; }
+html, body { font-size: 11.5pt; line-height: 1.4; }
+h1 { font-size: 19pt; }
+h2 { font-size: 15pt; }
+h3 { font-size: 13pt; }
+h4 { font-size: 12pt; }
+
+/* Tables: auto layout, small type. Right-aligned (number) cells stay on one
+   line and shrink to their content; text cells take the remaining width. */
+table { font-size: 8.5pt; table-layout: auto; }
+th, td { padding: 2pt 3pt; overflow-wrap: break-word; hyphens: auto; }
+td[style*="right"] { white-space: nowrap; width: 1%; }
+th[style*="right"] { width: 1%; }
+/* Never nowrap a header cell: a long header would make the table wider than the
+   page, and Chrome then shrinks the whole document to fit. */
+th { white-space: normal; }
+tr { break-inside: avoid; }
+pre { font-size: 8.5pt; white-space: pre-wrap; }
