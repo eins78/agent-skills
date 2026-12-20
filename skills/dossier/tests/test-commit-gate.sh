@@ -148,6 +148,25 @@ expect_status "new dossier alongside a pure rename is still denied" 2
 expect_stderr_has "denial names the new dossier" "DOSSIER-Fresh.md"
 expect_stderr_lacks "denial does not name the moved dossier" "DOSSIER-Moved.md"
 
+echo "5. Findings in the ids the lens reviewers write, not only F<n>"
+new_repo lensids
+write_dossier research/lens Lens
+printf '### N1 — shape: heading states a conclusion\n**Lens:** shape\n**Finding:** x\n\n### S1 — citation mismatch\n**Lens:** support\n**Finding:** y\n**Disposition:** fixed — reworded\n' \
+  > "research/lens/review-$(date +%Y-%m-%d).md"
+git add research
+run_gate "git commit -m 'deliver'"
+expect_status "N/S-id findings, one without a disposition, are denied" 2
+expect_stderr_has "denial counts both findings" "2 finding(s) but 1 disposition(s)"
+printf '### N1 — shape: heading states a conclusion\n**Disposition:** waived — intended\n\n### S1 — citation mismatch\n**Disposition:** fixed — reworded\n' \
+  > "research/lens/review-$(date +%Y-%m-%d).md"
+git add research
+run_gate "git commit -m 'deliver'"
+expect_status "N/S-id findings, all dispositioned, pass" 0
+printf '## N1: odd heading\n**Finding:** y\n' > "research/lens/review-$(date +%Y-%m-%d).md"
+git add research
+run_gate "git commit -m 'deliver'"
+expect_status "a finding under any heading form is denied via its Finding: line" 2
+
 echo
 if [[ "$fail" -eq 0 ]]; then
   echo "All commit-gate checks passed."
