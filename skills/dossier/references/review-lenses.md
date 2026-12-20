@@ -72,7 +72,9 @@ spot.
 > 4. **Key Facts box.** Is every field accurate against the body, and are the
 >    fields the ones this genre calls for?
 >
-> Report findings only. Do not fix anything. If the document matches the brief,
+> Report findings only. Do not fix anything. Head each finding
+> `### H<n> — <short title>` (Shape findings use the prefix `H`, numbered from 1),
+> then a `**Finding:**` line. If the document matches the brief,
 > say so and stop — do not manufacture findings to seem useful.
 
 ### Support
@@ -93,7 +95,9 @@ spot.
 > Where `sources/` is thin or a capture failed, say the claim is unverifiable from
 > the archive rather than calling it unsupported — those are different findings.
 >
-> Report findings only. Do not fix anything.
+> Report findings only. Do not fix anything. Head each finding
+> `### S<n> — <short title>` (Support findings use the prefix `S`, numbered from 1),
+> then a `**Finding:**` line.
 
 ### Insights
 
@@ -116,7 +120,9 @@ spot.
 > Then apply the stance check to the whole document: in a research-genre dossier
 > there is no assessment section, so any verdict anywhere is suspect.
 >
-> Report findings only. Do not fix anything.
+> Report findings only. Do not fix anything. Head each finding
+> `### I<n> — <short title>` (Insights findings use the prefix `I`, numbered from 1),
+> then a `**Finding:**` line.
 
 ## Scaling
 
@@ -132,7 +138,7 @@ combined reviewer is small enough that the exemption buys nothing worth having.
 ## The artifact
 
 Write `review-YYYY-MM-DD.md` into the dossier folder. The gate parses it, so the
-two marked lines are load-bearing:
+finding headings and the disposition lines are load-bearing:
 
 ```markdown
 # Review — <Dossier Title>
@@ -157,12 +163,17 @@ says X is "likely".
 which the reviewer did not have in view
 ```
 
-When nothing is found, write `**Findings:** none` and no `### F` headings. That
+The reviewers head their findings `H<n>`, `S<n>` and `I<n>`; copy those ids into
+the artifact as written, or renumber everything `F<n>` as above. The gate counts
+any heading `### <ID> — …` whose id is capital letters plus a number, and also
+counts `**Finding:**` lines, so a finding cannot dodge it by its id.
+
+When nothing is found, write `**Findings:** none` and no finding headings. That
 passes the gate — an empty review is a real outcome, and inventing findings to
 look thorough is its own defect.
 
 **Every finding needs `**Disposition:** fixed — …` or `**Disposition:** waived — …`
-with a reason after the dash.** The gate counts headings against dispositions and
+with a reason after the dash.** The gate counts findings against dispositions and
 blocks the commit if they differ.
 
 ## Waiving is legitimate

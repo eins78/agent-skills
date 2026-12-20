@@ -73,9 +73,14 @@ fi
 # Newest artifact by filename (dates sort lexically in ISO form).
 artifact=$(printf '%s\n' "${artifacts[@]}" | sort | tail -1)
 
-# Every finding needs a disposition. Findings are "### F<n> — title" headings;
-# dispositions are "**Disposition:** fixed|waived — <reason>" lines.
-findings=$(grep -c '^### F[0-9]' "$artifact" || true)
+# Every finding needs a disposition. A finding is a "### <ID> — title" heading
+# whose id is one to three capital letters and a number (F1, N3, S12 — the lens
+# reviewers write their own prefixes), or a "**Finding:**" line, whichever count
+# is larger: a reviewer that invents a heading form still writes the line.
+# Dispositions are "**Disposition:** fixed|waived — <reason>" lines.
+id_headings=$(grep -cE '^#{3,4} [A-Z]{1,3}[0-9]+([^A-Za-z0-9]|$)' "$artifact" || true)
+finding_lines=$(grep -c '^\*\*Finding:\*\*' "$artifact" || true)
+findings=$(( id_headings > finding_lines ? id_headings : finding_lines ))
 disposed=$(grep -cE '^\*\*Disposition:\*\* (fixed|waived) — .+' "$artifact" || true)
 
 if [[ "$findings" -ne "$disposed" ]]; then
