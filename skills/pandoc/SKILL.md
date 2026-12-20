@@ -100,6 +100,26 @@ The wrapper:
    `themes/marked-print.css`.
 2. Renders with `chrome --headless=new --print-to-pdf`.
 
+The wrapper passes `--columns=10000`. Without it pandoc writes fixed
+`<col style="width: …%">` widths for any pipe table with a source line over 72
+characters, so number columns get as much width as the text column. Leaving the
+widths out lets the browser size columns to their content.
+
+#### PDF for a phone
+
+Add `--phone` when the reader will open the PDF on a phone screen:
+
+```bash
+"${CLAUDE_SKILL_DIR}/scripts/md2pdf-print.sh" --phone input.md output-phone.pdf
+```
+
+A4 at 9 pt is shrunk to unreadable size on a phone. `--phone` layers
+`themes/phone-a5.css` over the print theme: A5 pages, 11.5 pt body text and
+smaller table type with right-aligned number columns kept on one line. Keep the
+A4 file for printing; make the phone file as a second output. Do not put
+`white-space: nowrap` on table header cells in a custom stylesheet: a long header
+makes the table wider than the page and Chrome shrinks the whole document.
+
 Why not pandoc's own PDF engines? `xelatex`/`typst`/`weasyprint` all need
 extra fonts to render Japanese + emoji together. Headless Chrome already
 has Apple's full font stack and emoji color font available, so glyph
@@ -251,5 +271,6 @@ Consult for deep dives — these are loaded on demand, not auto-included:
 ## Bundled Assets
 
 - `${CLAUDE_SKILL_DIR}/themes/marked-print.css` — Compact A4 print stylesheet (9pt body, GitHub-like headings, Japanese + emoji)
-- `${CLAUDE_SKILL_DIR}/scripts/md2pdf-print.sh` — Markdown → A4 print PDF via pandoc + headless Chrome
+- `${CLAUDE_SKILL_DIR}/themes/phone-a5.css` — Overlay for `--phone`: A5 pages, 11.5pt body, compact tables
+- `${CLAUDE_SKILL_DIR}/scripts/md2pdf-print.sh` — Markdown → A4 print PDF via pandoc + headless Chrome (`--phone` for A5)
 - `${CLAUDE_SKILL_DIR}/scripts/md2kindle-epub.sh` — Markdown → e-reader EPUB (TOC, chapter splitting, literal checkboxes)

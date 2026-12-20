@@ -67,19 +67,47 @@ fi
 
 # 4 + 5. Glyph survival via pdftotext
 TEXT="$(pdftotext "$OUT" - 2>/dev/null)"
-echo "$TEXT" | grep -q '香川県高松市浜ノ町' || fail "Japanese string missing from extracted text"
+grep -q '香川県高松市浜ノ町' <<<"$TEXT" || fail "Japanese string missing from extracted text"
 pass "Japanese preserved (香川県高松市浜ノ町)"
-echo "$TEXT" | grep -q '🎟' || fail "emoji 🎟 missing from extracted text"
+grep -q '🎟' <<<"$TEXT" || fail "emoji 🎟 missing from extracted text"
 pass "emoji preserved (🎟)"
 
 # 6. Negative tofu check: the fixture contains no '?' literals, so any '?' in
 # extracted text is a missing-glyph substitution. A positive grep ("does the
 # Japanese survive") can pass even when adjacent codepoints fell back to '?',
 # so this complementary check tightens the assertion.
-if echo "$TEXT" | grep -q '?'; then
+if grep -q '?' <<<"$TEXT"; then
   fail "extracted text contains '?' — likely missing-glyph substitution"
 fi
 pass "no missing-glyph substitutions"
+
+# 7-9. Wide pipe table: pandoc writes fixed <col style=width> for a pipe table
+# whose source line exceeds --columns, which gives number columns as much width
+# as the text column. The wrapper passes --columns=10000.
+WIDE="$SCRIPT_DIR/fixtures/wide-table.md"
+[[ -f "$WIDE" ]] || fail "fixture missing: $WIDE"
+
+"$WRAPPER" --keep-html "$WORKDIR/a4.html" "$WIDE" "$WORKDIR/wide-a4.pdf" >/dev/null || fail "A4 wide-table run failed"
+if grep -q '<col style=' "$WORKDIR/a4.html"; then
+  fail "A4 HTML has fixed <col style=> widths"
+fi
+pass "A4 table columns have no fixed widths"
+
+"$WRAPPER" --phone --keep-html "$WORKDIR/phone.html" "$WIDE" "$WORKDIR/phone.pdf" >/dev/null || fail "--phone run failed"
+PHONE_SIZE="$(pdfinfo "$WORKDIR/phone.pdf" | grep '^Page size:' | awk '{print $3, $5}')"
+# A5 is 420 x 595 pt (allow 1pt slop)
+if [[ "$PHONE_SIZE" =~ ^4(19|20)(\.[0-9]+)?\ 59[45](\.[0-9]+)?$ ]]; then
+  pass "--phone page size is A5 ($PHONE_SIZE pt)"
+else
+  fail "--phone page size not A5: got '$PHONE_SIZE'"
+fi
+if grep -q '<col style=' "$WORKDIR/phone.html"; then
+  fail "--phone HTML has fixed <col style=> widths"
+fi
+pass "--phone table columns have no fixed widths"
+PHONE_TEXT="$(pdftotext "$WORKDIR/phone.pdf" - 2>/dev/null)"
+grep -q 'Equities' <<<"$PHONE_TEXT" || fail "--phone PDF lost table content"
+pass "--phone PDF keeps table content"
 
 echo
 echo "All checks passed."

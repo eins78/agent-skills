@@ -41,11 +41,13 @@ pandoc/
 │   ├── md2pdf-print.sh               # Markdown → A4 print PDF (pandoc + headless Chrome)
 │   └── md2kindle-epub.sh             # Markdown → e-reader EPUB (TOC, chapter split, literal checkboxes)
 ├── themes/
-│   └── marked-print.css              # Compact A4 print stylesheet for the wrapper
+│   ├── marked-print.css              # Compact A4 print stylesheet for the wrapper
+│   └── phone-a5.css                  # Overlay for --phone: A5 pages, larger type
 ├── tests/
 │   ├── test-md2pdf-print.sh          # Regression test for the print recipe
 │   └── fixtures/
-│       └── print-test.md             # Fixture: English + Japanese + emoji
+│       ├── print-test.md             # Fixture: English + Japanese + emoji
+│       └── wide-table.md             # Fixture: pipe table with a long source line
 └── references/
     ├── pandoc-manual.md              # Curated pandoc manual (~690 lines)
     ├── pandoc-install.md             # Installation guide
@@ -85,6 +87,12 @@ pandoc/
    text (a tofu-glyph negative check). The script skips cleanly (exit 0)
    if Chrome, pandoc, or poppler are not installed — so it's safe to wire
    into CI on machines where one or more aren't available.
+
+   It then renders `tests/fixtures/wide-table.md` (a pipe table whose source
+   line exceeds 72 characters) in both modes and asserts the intermediate HTML
+   has no `<col style=` widths (`--columns=10000`) and that `--phone` pages are
+   A5 (420 × 595 pt). `--keep-html FILE` exists for this: it copies the
+   intermediate HTML out before cleanup.
 
    Override Chrome path with `CHROME=/path/to/chrome pnpm test:print`.
 
