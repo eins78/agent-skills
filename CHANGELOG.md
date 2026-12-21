@@ -1,5 +1,19 @@
 # @eins78/agent-skills
 
+## 5.3.0
+
+### Minor Changes
+
+- [#129](https://github.com/eins78/agent-skills/pull/129) [`8ed57b1`](https://github.com/eins78/agent-skills/commit/8ed57b1c64f6e87c5bb9f3560aebd97657616168) Thanks [@eins78-agents](https://github.com/apps/eins78-agents)! - **`pandoc`** — `md2pdf-print.sh --phone` makes an A5 PDF with large type for reading on a phone.
+
+  The A4 print PDF at 9 pt is too small on a phone screen. `--phone` adds an A5 stylesheet over the print theme. The script now also passes `--columns=10000` to pandoc, so pipe tables no longer get fixed column widths; the default A4 output changes only for tables with a source line over 72 characters, whose number columns no longer take as much width as the text column.
+
+### Patch Changes
+
+- [#129](https://github.com/eins78/agent-skills/pull/129) [`bacec05`](https://github.com/eins78/agent-skills/commit/bacec05fea57e886f29c7023873fd6ce9ad902b9) Thanks [@eins78-agents](https://github.com/apps/eins78-agents)! - **`dossier`** — the review commit gate now counts findings the lens reviewers write, not only `### F<n> —`.
+
+  Reviewers that headed findings `N1` or `S3` slipped past the gate, so a dossier could be committed with undispositioned findings. The lens prompts now name a heading form per lens (`H`, `S`, `I`), and the gate counts any `### <ID> —` heading plus `**Finding:**` lines against the dispositions.
+
 ## 5.2.0
 
 ### Minor Changes
