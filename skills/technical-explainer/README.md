@@ -110,6 +110,34 @@ In version 1.0.0-beta.2 the default is one sheet for each of the reader's questi
 
 What the re-test changed: the ruler has a tick per month when the history spans less than two years (this one spans nine months); a tag counts as a source under `--verify-sources`; areas shown only on a grouping sheet no longer use up the five colours; and a long area name is cut off before its zone reference.
 
+## A model as the subject
+
+Versions up to 1.0.0-beta.2 were tested on running systems. The first page about a domain model (a state machine, a proposed model with a migration in thirteen deliveries, three formal specifications; code in three repositories) was made with beta.2 as it was. What that run showed, and what changed:
+
+| The run showed | Change |
+|---|---|
+| The sources were in three repositories, and `--verify-sources` took one. Sources of the other two could only be written as words, which the build does not check | `--verify-sources` can be given once per repository, with a name; `name:path:line` is checked there. Four cases in `gate-test.mjs` |
+| The question list had no question for states, for the gap between today and a design, or for what a check covers. The agent had to invent those sheets | Three questions in the list, and the section "When the subject is a model" in `references/drawing-set.md` |
+| States, rules, findings and checked properties had no kind; the starter's kinds are all running things | The section says to give each sort its own kind and area |
+| A design document one day old described "today's" client behaviour that the client's code no longer had | A rule in `SKILL.md` and a row in its table of rationalizations |
+| The page was read before a decision by someone else. Nothing said how far "explain" goes | A rule in `SKILL.md`: name the decision a point belongs to, add no recommendation |
+| The moves of a state machine inside one box drew no wire, and the caption did not say so | A sentence in the starter's caption, and a paragraph under "Wires and flags" |
+
+The three new entries under "Known gaps" are what the run could not solve inside the tables.
+
+**The framing test.** Two agents got the same request for an invented subject (a loan model: five states, a design with five checks, six deliveries numbered 0 to 5, 14 differences, property tests, code in two repositories, a steering group that decides). Each did only the framing step. One sample per arm, so this shows a direction and proves little.
+
+| | With 1.0.0-beta.2 | With 1.0.0-beta.3 |
+|---|---|---|
+| Sources in two repositories | A workaround: `--verify-sources ..` on the parent folder with the repository name in each path. A commit cannot be cited that way | `--verify-sources web=../web --verify-sources jobs=../jobs`, cells `web:src/…:41` |
+| A sheet for the states | "How does one loan move today", one step per moment | The same, with a last step for the moves that change no state, and the states in two areas (open, closed) |
+| A sheet for what was checked | None; the tests share a sheet with "which repository holds which rule" | One: what was caught, what a pass is worth, what no check covers |
+| The design's own numbering | Not mentioned | The title carries the design's number; the lead says that the page counts from 1 |
+| The design's recommendations | Reported as facts of the design, with source | Not repeated; each open point names the decision it belongs to |
+| Kinds for states, rules, differences | Its own kinds, without being told | Its own kinds |
+
+The last row says that the advice on kinds was not needed by this agent: it is kept short. A second agent that builds a whole model page with the changed skill has not been run.
+
 ## Provenance
 
 The pattern comes from six explainers built between October and November 2026, on seven pages:
@@ -124,8 +152,11 @@ The rules in `SKILL.md` are the corrections those pages needed. The rule that a 
 ## Known gaps
 
 - **Only the build is a gate.** `build.mjs` cannot be passed without doing the work. The other items under "Gates before the link goes out" (the look at 390 px, the keyboard pass, the fact-check by another agent) are rules: nothing stops an agent that skips them. A render gate script is planned; it needs a browser library, which would be the skill's first dependency.
-- **`--verify-sources` proves that a source exists, not that it says what the row claims.** That is the fact-check's job. It reads the working tree, not the commit the page was made from, and it cannot check a link, a source in words or a revision label that git does not know; it prints how many of each it skipped.
+- **`--verify-sources` proves that a source exists, not that it says what the row claims.** That is the fact-check's job. It reads the working tree unless the source ends in a commit (`path:line@commit`), and it cannot check a link, a source in words or a revision label that git does not know; it prints how many of each it skipped.
 - **Two kinds of drawing.** A sheet is either a schematic (stepped through a flow, a list of areas, or another grouping of the same parts) or a timeline. A sheet that shows a sequence of calls, bars to scale or a hand-drawn figure needs a new kind in the page's script and in `build.mjs`.
+- **A link inside one area draws no wire.** A state machine whose states sit in one box shows its moves only in the cards. The reference says how to choose the areas; the page's script has no wire inside a box.
+- **A part has one status on every sheet.** A part that exists today and that the target retires cannot be marked as "goes away" on the target's sheet. The difference is then told as a part of its own.
+- **Only a part has an `assumed` cell.** A doubt about a link or a step goes into the card of a part it concerns, or into the step's text.
 - **A sheet's steps come in one fixed order.** A reader cannot pick a flow within a sheet; a second flow goes on a second sheet.
 - **No reader switch.** One earlier page had a switch between two readers. The starter has the two levels of the card and a description of the switch.
 - **An extra column is checked, not drawn.** A second dimension on the parts (an origin, an owner) passes the build and reaches the page's data; showing it is a change to the page's script.

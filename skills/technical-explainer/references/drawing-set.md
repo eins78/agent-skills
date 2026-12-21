@@ -11,6 +11,7 @@ The starter page (`templates/explainer.template.html`) is a working drawing set 
 - [Status marks](#status-marks)
 - [Wires and flags](#wires-and-flags)
 - [The step axis](#the-step-axis)
+- [When the subject is a model](#when-the-subject-is-a-model)
 - [Adapting the starter page](#adapting-the-starter-page)
 - [What the script does for you](#what-the-script-does-for-you)
 
@@ -98,6 +99,8 @@ A wire is dashed when none of its links exists today, and a label in brackets be
 
 The card shows the source of every link under its label, so a reader can check a connection the same way as a part.
 
+**A link between two parts in one area draws no wire.** It is only in the two cards. When the links are the point of a sheet (the moves between states, the calls inside one service), choose the areas so that the links you narrate cross from one area to another, and let the caption say where the others are.
+
 Keep link labels short: two or three words that say what travels ("paid notice", "open orders").
 
 ## The step axis
@@ -109,6 +112,28 @@ Each sheet has one axis, set by its question (see the table above). When the sub
 On a timeline the axis is time. A step names the parts that arrived at its date and, with `-id`, those that left; the page works out which parts existed at each step. A part that arrived at the step's date is drawn with a thick outline, a part that arrives later is faint, and a part that has left is struck through. A part whose status is `removed` is drawn as it looked while it existed. Read every date from a commit, a tag or a changelog line, and cite that as the step's source.
 
 Three to nine steps per sheet are enough.
+
+## When the subject is a model
+
+A domain model, a state machine, a set of rules or a formal specification is drawn with the same tables. What changes is what a part is. Nothing in the build needs a change; the kinds, the areas and the words of the page do.
+
+| The subject has | In the tables | Step axis |
+|---|---|---|
+| States of one thing, and moves between them | A state is a part with its own `kind`; a move is a link whose label is the name of the move. Group the states into areas by who has the next move, or by open and closed, so that the moves you narrate cross from one area to another | The life of one thing, one step per move; a last step for the moves that change no state |
+| A sequence of checks that decides one outcome | The things a check reads or writes are parts; the checks are the steps | One step per check, in the order the code or the design gives, with the outcome of a failure in the text |
+| A target model beside today's system | Two sets of parts in the same areas: today's with `built`, the target's with `planned`. Reword the status labels in `page.tsv` to what they mean here (`st_built`: "exists today", `st_planned` and `tag_planned`: "proposed") | Today first, on its own sheets; then the target on its own sheets |
+| Differences between today and the target | A difference is a part, with a `kind` of its own and an area for its sort. `what` says the difference; `detail` says how it is known (shown in a run, read from the code) and what closes it | One step per delivery, which names the differences it closes |
+| Rules that were checked (tests, a model checker, a proof) | A checked rule is a part in the area of its specification, linked to the part of the model it is about. The link's label is the rule's id | What the check caught, one step per fault; then what a pass is worth; then what no check covers |
+| Words that are drafts | The part that carries the word says in `detail` that the word is not confirmed, and who will confirm it | (none of its own) |
+
+Rules that hold for all of these:
+
+- **A thing that does not run is still a part** when the reader must be able to open it and check it: a state, a rule, a finding, a property. Give each sort a row in `kinds.tsv`, so the designator says what it is. Do not press them into "service" and "store".
+- **A model has one status and so has each part.** The target is `planned` until it is built, however well it was checked. A specification file exists, so it is `built`; the rule it checks is still `planned`.
+- **A fault that was caught is a fact; a pass is a bounded claim.** State the bounds, and say what the author of the check says it does not cover.
+- **A number in a design is a claim of the design.** Where the page can count the same thing from a table of the design (rows of a configuration, steps of a plan), count it, and when the two differ write both.
+- **A disagreement that belongs to no part** (two totals in one document) goes into the text of the step that it concerns, with both sources.
+- **The page's step counter starts at 1.** When the subject numbers its own steps from 0, or names them, put the subject's number in the step title and say in the lead that the two counters differ.
 
 ## Adapting the starter page
 

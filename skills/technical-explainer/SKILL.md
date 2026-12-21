@@ -12,7 +12,7 @@ license: MIT
 metadata:
   author: eins78
   repo: https://github.com/eins78/agent-skills
-  version: "1.0.0-beta.2"
+  version: "1.0.0-beta.3"
 ---
 
 # Technical Explainer
@@ -44,8 +44,15 @@ State the subject, the two readers (one needs the gist, one must judge the detai
                                                           part is handled by different actors
                                                           at different moments
 - [ ] What is planned, and in which order?              → schematic, one step per delivery
+- [ ] Which states can one thing be in, and what moves it? → schematic: a state is a part, a move is a link
+- [ ] Where does today differ from the design?          → schematic: a difference is a part,
+                                                          one step per delivery that closes some
+- [ ] What was checked, and what does the check not cover? → schematic: a checked rule is a part,
+                                                          linked to the part it is about
 - [ ] (a question this subject adds)
 ```
+
+The last three are the questions of a subject that is a model more than a machine: a domain model, a state machine, a set of rules, a formal specification. How to put such a subject into the tables: `${CLAUDE_SKILL_DIR}/references/drawing-set.md`, "When the subject is a model".
 
 A question gets its own sheet when the research finds enough facts to answer it: at least three steps, each with a source. Each sheet has its own lead paragraph and its own steps. The notes sheet comes last.
 
@@ -100,19 +107,25 @@ Copy `${CLAUDE_SKILL_DIR}/templates/` to the place of the new page: the starter 
 
 A planned part never looks built: its mark is a shape and a word, never colour alone. An undecided design is drawn as open, with a line that says what is open; the page does not ask for the decision. When a planned part is built, its row changes status and gets a new source.
 
+**A design ages from the day it is written.** When a design describes today's system ("today the client retries five times"), read that sentence against the code at the commit you name, also when the design is one day old. Where the two differ, the row cites both and its `assumed` cell says which says what. On the page this skill was last tested on, the app had changed a rule on the same day that the design described it.
+
+**When someone else will decide about the design**, the page explains it and stops there. It names the decision that each open point belongs to, with the source of that link. Where the documents name no decision or no delivery for a point, the row says exactly that. The page repeats no recommendation as its own and adds none.
+
 ## 3. Build
 
 ```bash
 node ${CLAUDE_SKILL_DIR}/scripts/build.mjs <dir>                           # check, then write the tables into the page
 node ${CLAUDE_SKILL_DIR}/scripts/build.mjs <dir> --check                   # check only; fails when the page is out of date
 node ${CLAUDE_SKILL_DIR}/scripts/build.mjs <dir> --verify-sources <repo>   # also prove every cited path, line and commit exists
+node ${CLAUDE_SKILL_DIR}/scripts/build.mjs <dir> --verify-sources <repo> --verify-sources api=<repo2>   # a system in several repositories
 ```
 
 The build needs [Node.js](https://nodejs.org/) 22 or newer and nothing else. It checks the tables (21 checks; `--list-checks` names them), searches every cell and the page for the terms in `boundary.txt`, and only then writes the page's data blocks. A failing build changes nothing. Its first line lists each sheet with its kind and number of steps.
 
 - **Never edit the data blocks in the page by hand.** Change the table, run the build.
 - **Run `--verify-sources` whenever the sources are paths in a repository you have.** Without it the build proves only that a source is stated, not that it exists. Read its last line: it counts what it could not check (links, sources in words, revision labels that git does not know).
-- **Paths and lines are checked in the working tree.** Check the repository out at the commit that `NOTES.md` names before you verify, or the lines have moved.
+- **Paths and lines are checked in the working tree.** Check the repository out at the commit that `NOTES.md` names before you verify, or the lines have moved. A source that ends in a commit (`src/queue.ts:41@3f2a9c1`) is checked at that commit, so it still holds after the next change.
+- **A system in several repositories gets one `--verify-sources` per repository.** One of them may have no name; give each other one a short name (`api=<path>`) and write its sources with that name in front: `api:src/queue.ts:41`. A source whose name matches no repository you gave fails; it is not passed over.
 - **Adapt the starter page to the task**: its sheets (rows of `sheets.tsv`; adding another schematic or timeline needs no change to `build.mjs`), its step axes, its legend, its words. The schematic look (paper and blueprint surfaces, the three typefaces, designators, the status marks) is part of this skill; every explainer starts from it. Details: `${CLAUDE_SKILL_DIR}/references/drawing-set.md`. The page rules it already follows: `${CLAUDE_SKILL_DIR}/references/page-rules.md`.
 - **Write `NOTES.md` beside the page**: purpose and readers; the reader's questions, with the sheet that answers each one or the reason it has none; what was left out; each source repository with the commit it was read at; how to rebuild; every number and date that will go stale, and where it comes from.
 
@@ -191,5 +204,6 @@ Publish private. The file in the repository stays the source; the link is a copy
 | "The source column is not reader text." | A private host name reached a page through a source cell. The boundary covers every cell. |
 | "A tooltip is enough for the detail." | A reader on a phone cannot hover. The detail goes into a card that a tap or a key opens. |
 | "I checked it myself." | The author reads what they meant to write. The fact-check is done by an agent that did not write the page. |
+| "The design says what the code does today." | The design was a day old, and the code had moved in between. Read today's behaviour in the code at a named commit, and show a difference as a difference. |
 | "It is only planned, the reader will know." | A planned part drawn like a built one is a wrong fact. Mark it, and state the status of the whole in the title block. |
 | "I will draw this one by hand, it is faster." | The drawing then disagrees with the parts list after the first change. The script draws from the tables. |
