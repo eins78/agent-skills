@@ -32,13 +32,14 @@ ai-council-review/
 │   ├── council.mjs             # CLI entry: review | models
 │   └── lib/
 │       ├── config.mjs          # config precedence, presets, UsageError
-│       ├── openrouter.mjs      # fetch client: catalog fetch, retry/timeout, redact()
+│       ├── openrouter.mjs      # fetch client: catalog and ZDR-list fetch, retry/timeout, redact()
 │       ├── budget.mjs          # token/cost estimate, budget gate
 │       ├── input.mjs           # diff/PR/file gathering, auto-context, trim ladder
 │       ├── prompts.mjs         # message assembly from rubric files
 │       ├── schema.mjs          # findings JSON schema + lenient extractor
 │       ├── cluster.mjs         # conservative pre-clustering + fingerprints
-│       └── outcomes.mjs        # per-member outcome archive (record/aggregate)
+│       ├── outcomes.mjs        # per-member outcome archive (record/aggregate)
+│       └── zdr.mjs             # ZDR mode: strict endpoints, preflight, allowlist, ZDR pricing, served-provider record (council only, not shared with ai-review)
 ├── references/
 │   ├── synthesis.md            # the synthesis protocol (the skill's core value)
 │   ├── report-template.md      # report.md structure
@@ -52,6 +53,7 @@ ai-council-review/
     ├── dispatch.test.mjs       # mock OpenRouter server (node:http)
     ├── outcomes.test.mjs       # offline: outcome archive record/show
     ├── stream.test.mjs         # offline: the streamed completion ai-review uses
+    ├── zdr.test.mjs            # offline: strict-ZDR rule, preflight, allowlist, ZDR pricing, provider record, config precedence, presets
     └── live-smoke.test.mjs     # optional live test, skips without key
 ```
 
@@ -81,6 +83,10 @@ node scripts/council.mjs review docs/plan.md --rubric plan --yes
 # custom council, custom cap
 node scripts/council.mjs review --pr 42 --models openai/gpt-5.5,z-ai/glm-5.3-flash --budget 2
 
+# ZDR mode is on by default; these two leave it, after your human partner agreed
+node scripts/council.mjs review --branch main --preset retention-ok
+node scripts/council.mjs review --branch main --no-zdr
+
 # record synthesis outcomes for a run; show the per-model archive
 node scripts/council.mjs outcomes record --run RUN_DIR --json '{"member-A": {"verified": 2, "refuted": 1, "uncertain": 0}}'
 node scripts/council.mjs outcomes show
@@ -90,116 +96,130 @@ Exit codes: `0` ok · `1` usage/input · `2` quorum failed · `3` budget-blocked
 (nothing sent) · `4` API key missing. Env vars:
 `AI_COUNCIL_OPENROUTER_API_KEY` (fallback: `OPENROUTER_API_KEY`),
 `OPENROUTER_BASE_URL`, `COUNCIL_TIMEOUT_MS`, `COUNCIL_RETRY_BACKOFF_MS`,
-`AI_COUNCIL_{MODELS,PRESET,BUDGET_USD,CONFIRM_THRESHOLD_USD,QUORUM,REASONING_EFFORT,PROVIDER_SORT}`,
+`AI_COUNCIL_{MODELS,PRESET,BUDGET_USD,CONFIRM_THRESHOLD_USD,QUORUM,REASONING_EFFORT,PROVIDER_SORT,ZDR}`,
 `REVIEW_BASE_BRANCH`, `XDG_STATE_HOME`.
 
 ## Council rosters
 
 Rosters live in `references/presets.json` (data, not code) and are repeated
-here, in `SKILL.md`, and in `tests/live-smoke.test.mjs`; all three move
-together on a roster change. Full swap history, with triggers and
+here and in `tests/live-smoke.test.mjs` (which pins the `smoke` seat); they
+move together on a roster change. Full swap history, with triggers and
 verification output, is in `references/MODELS-CHANGELOG.md` — models are
 external dependencies and sit outside this skill's semver contract, so their
 history is tracked separately from `CHANGELOG.md` below.
 
 These tables are hand-kept against `presets.json`; nothing enforces the
-sync. Prices and context windows were re-checked against the live catalog on
-2026-11-01 (`council.mjs models --verify`). A generator (e.g. `council.mjs models --markdown`) is a reasonable
+sync. Prices, context windows and strict-ZDR endpoint counts were re-checked
+against the live catalog and ZDR list on 2026-12-22 (`council.mjs models
+--verify`). A generator (e.g. `council.mjs models --markdown`) is a reasonable
 follow-up if this drifts.
+
+**Every preset except `retention-ok` is strict-ZDR**: each seat has at least
+one endpoint that OpenRouter's public ZDR list marks `safety_retention:
+false`, so the roster runs on an account that allows only zero-data-retention
+providers. The prices below are the catalog's (each model's cheapest
+endpoint); the strict-ZDR range is what a ZDR run can actually be charged,
+and the dispatcher prices a run from it (see "ZDR mode" under Design
+Decisions). "Strict endpoints" counts the endpoints a ZDR-only account may
+use.
 
 ### Presets
 
 **`default`** / **`code`** — code review, the normal use case for this skill; identical rosters, `code` kept as the explicit name.
 
-| Slug | Vendor | in $/M | out $/M | Context |
-|---|---|---|---|---|
-| `openai/gpt-5.3-codex` | OpenAI | 1.75 | 14.00 | 400,000 |
-| `google/gemini-3.1-pro-preview` | Google | 2.00 | 12.00 | 1,048,576 |
-| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 | 0.18 | 1,048,576 |
-| `z-ai/glm-5.3-flash` | Z-AI | 0.02 | 0.18 | 1,048,576 |
-| **Total** | | **3.86** | **26.36** | |
+| Slug | Vendor | in/out $/M (catalog) | in/out $/M (strict ZDR) | Strict endpoints | Context (catalog / smallest strict) |
+|---|---|---|---|---|---|
+| `openai/gpt-5.3-codex` | OpenAI | 1.75 / 14.00 | 1.75 / 14.00 | 1 (Azure) | 400,000 / 400,000 |
+| `moonshotai/kimi-k3.1-pro` | Moonshot | 0.23 / 8.99 | 0.23-5.00 / 5.00-25.00 | 38 | 1,048,576 / 262,144 |
+| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 / 0.18 | 0.07-0.21 / 0.14-0.56 | 6 | 1,048,576 / 1,048,576 |
+| `z-ai/glm-5.3-flash` | Z-AI | 0.11 / 0.60 | 0.04-0.40 / 0.13-1.30 | 41 | 1,048,576 / 524,288 |
+| **Total (catalog)** | | **2.18 / 23.77** | | | |
 
-**`prose`** — the pre-2026-09-20 default roster; use for plan docs and prose where a codex-tuned seat is a downgrade.
+**`prose`** — `default` with `gpt-5.5` in the OpenAI seat; for plan docs and prose, where a codex-tuned seat is a downgrade.
 
-| Slug | Vendor | in $/M | out $/M | Context |
-|---|---|---|---|---|
-| `openai/gpt-5.5` | OpenAI | 5.00 | 30.00 | 1,050,000 |
-| `google/gemini-3.1-pro-preview` | Google | 2.00 | 12.00 | 1,048,576 |
-| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 | 0.18 | 1,048,576 |
-| `z-ai/glm-5.3-flash` | Z-AI | 0.02 | 0.18 | 1,048,576 |
-| **Total** | | **7.11** | **42.36** | |
+| Slug | Vendor | in/out $/M (catalog) | in/out $/M (strict ZDR) | Strict endpoints | Context (catalog / smallest strict) |
+|---|---|---|---|---|---|
+| `openai/gpt-5.5` | OpenAI | 5.00 / 30.00 | 5.00 / 30.00 | 1 (Azure) | 1,050,000 / 1,050,000 |
+| `moonshotai/kimi-k3.1-pro` | Moonshot | 0.23 / 8.99 | 0.23-5.00 / 5.00-25.00 | 38 | 1,048,576 / 262,144 |
+| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 / 0.18 | 0.07-0.21 / 0.14-0.56 | 6 | 1,048,576 / 1,048,576 |
+| `z-ai/glm-5.3-flash` | Z-AI | 0.11 / 0.60 | 0.04-0.40 / 0.13-1.30 | 41 | 1,048,576 / 524,288 |
+| **Total (catalog)** | | **5.43 / 39.77** | | | |
 
 **`budget`** — cheapest three-seat council. Three seats, not two, because `quorum: 2` means a two-seat preset fails outright on any single member failure.
 
-| Slug | Vendor | in $/M | out $/M | Context |
+| Slug | Vendor | in/out $/M (catalog) | in/out $/M (strict ZDR) | Strict endpoints | Context (catalog / smallest strict) |
+|---|---|---|---|---|---|
+| `qwen/qwen4-35b-a3b` | Alibaba | 0.02 / 0.15 | 0.02-0.12 / 0.15-0.72 | 13 | 1,048,576 / 262,144 |
+| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 / 0.18 | 0.07-0.21 / 0.14-0.56 | 6 | 1,048,576 / 1,048,576 |
+| `z-ai/glm-5.3-flash` | Z-AI | 0.11 / 0.60 | 0.04-0.40 / 0.13-1.30 | 41 | 1,048,576 / 524,288 |
+| **Total (catalog)** | | **0.22 / 0.93** | | | |
+
+**`crowd`** — `budget`'s three seats plus three more: many weak independent opinions rather than one strong seat per vendor. Six seats, six vendors, all unmeasured (the three added seats and `qwen4-35b-a3b`). `mistral-5-flash` has a single strict endpoint and is a preview. **Effective context cap** is the smallest catalog window (1,048,576), but three seats have strict endpoints of 262,144 tokens, so a payload above about 210,000 tokens draws a warning.
+
+| Slug | Vendor | in/out $/M (catalog) | in/out $/M (strict ZDR) | Strict endpoints | Context (catalog / smallest strict) |
+|---|---|---|---|---|---|
+| `qwen/qwen4-35b-a3b` | Alibaba | 0.02 / 0.15 | 0.02-0.12 / 0.15-0.72 | 13 | 1,048,576 / 262,144 |
+| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 / 0.18 | 0.07-0.21 / 0.14-0.56 | 6 | 1,048,576 / 1,048,576 |
+| `z-ai/glm-5.3-flash` | Z-AI | 0.11 / 0.60 | 0.04-0.40 / 0.13-1.30 | 41 | 1,048,576 / 524,288 |
+| `thinkingmachines/inkling-2-small` | Thinking Machines | 0.15 / 0.50 | 0.07-0.30 / 0.25-1.50 | 12 | 1,048,576 / 262,144 |
+| `minimax/minimax-m3.1-flash` | MiniMax | 0.15 / 0.60 | 0.09-0.15 / 0.39-0.60 | 10 | 1,048,576 / 1,000,000 |
+| `mistralai/mistral-5-flash` | Mistral | 0.08 / 0.24 | 0.10 / 0.30 | 1 | 1,048,576 / 1,048,576 |
+| **Total (catalog)** | | **0.60 / 2.27** | | | |
+
+**`max`** — five seats, one vendor per seat, for high-stakes review. The Anthropic seat is the **newest Opus that has a strict-ZDR endpoint** (`claude-opus-5.5`, Bedrock and Vertex; `claude-opus-5.6` had none on 2026-12-22). `max` is the broad five-vendor preset at a controlled price, not the strongest-at-any-price one. The former `flagship` preset is gone: its seats `claude-fable-5.1` and `qwen3.8-max-0902` have no ZDR endpoint and Gemini is Safety Retention only, so a strict-ZDR version would only duplicate `max`.
+
+| Slug | Vendor | in/out $/M (catalog) | in/out $/M (strict ZDR) | Strict endpoints | Context (catalog / smallest strict) |
+|---|---|---|---|---|---|
+| `anthropic/claude-opus-5.5` | Anthropic | 4.00 / 20.00 | 4.00 / 20.00 | 2 (Bedrock, Vertex) | 1,000,000 / 1,000,000 |
+| `openai/gpt-6-astra` | OpenAI | 10.00 / 50.00 | 10.00 / 50.00 | 1 (Azure) | 1,050,000 / 1,050,000 |
+| `moonshotai/kimi-k3.1-pro` | Moonshot | 0.23 / 8.99 | 0.23-5.00 / 5.00-25.00 | 38 | 1,048,576 / 262,144 |
+| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 / 0.18 | 0.07-0.21 / 0.14-0.56 | 6 | 1,048,576 / 1,048,576 |
+| `z-ai/glm-5.3-flash` | Z-AI | 0.11 / 0.60 | 0.04-0.40 / 0.13-1.30 | 41 | 1,048,576 / 524,288 |
+| **Total (catalog)** | | **14.43 / 79.77** | | | |
+
+**`retention-ok`** — **the one preset that is not ZDR.** It is the roster this skill ran on before the ZDR change (measured: 12 of 12 runs delivered since 2026-11-01), with Gemini in place of Kimi. `presetPolicy` in `presets.json` turns ZDR mode off for it, so the run prints a notice that says so and no seat is checked against the ZDR list. Use it only on an account that allows Safety Retention, and only when the human partner has agreed that the review may reach providers that retain data. Any other Safety-Retention-only model (`gemini-3-flash-preview`, `gemini-4-neon`, `gpt-6.3-astra`) can be passed with `--models` and `--no-zdr` for one run.
+
+| Slug | Vendor | in/out $/M (catalog) | Strict endpoints | Context |
 |---|---|---|---|---|
-| `qwen/qwen3.8-flash` | Alibaba | 0.15 | 0.47 | 1,000,000 |
-| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 | 0.18 | 1,048,576 |
-| `z-ai/glm-5.3-flash` | Z-AI | 0.02 | 0.18 | 1,048,576 |
-| **Total** | | **0.26** | **0.83** | |
+| `openai/gpt-5.3-codex` | OpenAI | 1.75 / 14.00 | 1 (Azure) | 400,000 |
+| `google/gemini-3.1-pro-preview` | Google | 2.00 / 12.00 | **0** (3, all Safety Retention) | 1,048,576 |
+| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 / 0.18 | 6 | 1,048,576 |
+| `z-ai/glm-5.3-flash` | Z-AI | 0.11 / 0.60 | 41 | 1,048,576 |
+| **Total (catalog)** | | **3.95 / 26.78** | | |
 
-**`crowd`** — `budget`'s three seats plus three more: many weak independent opinions rather than one strong seat per vendor. Deliberately carries two Alibaba seats (`qwen3.8-flash`, `qwen3.8-27b`) — the exception to the one-seat-per-vendor rule below, because `crowd`'s thesis is opinion count, not per-vendor independence; still six seats but only five vendors. **Effective context cap is 1,000,000 exactly** — the smallest window in the council, set by `qwen3.8-flash`/`qwen3.8-27b` (both 1,000,000, not 1,048,576) — since the dispatch script trims every member's payload to the council's smallest window.
+**`smoke`** — one member, for the live smoke test only. It runs in ZDR mode like the rest (the seat has 6 strict endpoints).
 
-| Slug | Vendor | in $/M | out $/M | Context |
-|---|---|---|---|---|
-| `qwen/qwen3.8-flash` | Alibaba | 0.15 | 0.47 | 1,000,000 |
-| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 | 0.18 | 1,048,576 |
-| `z-ai/glm-5.3-flash` | Z-AI | 0.02 | 0.18 | 1,048,576 |
-| `qwen/qwen3.8-27b` | Alibaba | 0.15 | 1.88 | 1,000,000 |
-| `tencent/hy4-preview` | Tencent | 0.83 | 2.50 | 1,048,576 |
-| `google/gemini-3-flash-preview` | Google | 0.50 | 3.00 | 1,048,576 |
-| **Total** | | **1.74** | **8.21** | |
-
-**`max`** — five seats, one vendor per seat, for high-stakes review. `gpt-6-astra` replaces (not adds to) the OpenAI seat that `gpt-5.5` held before 2026-09-20, keeping vendor independence rather than buying a correlated second OpenAI opinion. The Anthropic seat is the **newest Opus** (`claude-opus-5` since 2026-09-20, previously `claude-opus-4.8`) — deliberately *not* `claude-fable-5.1`, which is `flagship`'s seat. `max` is the broad five-vendor preset at a controlled price, not the strongest-at-any-price one; that is what `flagship` is for. Successive Opus releases have held the same $5/$25 tier, so keeping this seat on the newest Opus costs nothing and the totals below are unchanged.
-
-| Slug | Vendor | in $/M | out $/M | Context |
-|---|---|---|---|---|
-| `anthropic/claude-opus-5` | Anthropic | 5.00 | 25.00 | 1,000,000 |
-| `openai/gpt-6-astra` | OpenAI | 10.00 | 50.00 | 1,050,000 |
-| `google/gemini-3.1-pro-preview` | Google | 2.00 | 12.00 | 1,048,576 |
-| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 | 0.18 | 1,048,576 |
-| `z-ai/glm-5.3-flash` | Z-AI | 0.02 | 0.18 | 1,048,576 |
-| **Total** | | **17.11** | **87.36** | |
-
-**`flagship`** — deliberately extravagant; four seats, four vendors, no correlated pair. Carries no second Anthropic seat: `claude-fable-5.1` ranks above `claude-opus-4.8`, so a second Anthropic seat would be the strictly weaker half of a same-vendor pair. At the assumed output lengths (`expectedOutputTokens`: about 9,000 tokens per reasoning seat, 9,500 for `gemini-3.1-pro-preview`) a four-seat run is about $1.07 in output alone, before input, so every `flagship` run **will** trip the $1 confirmation gate (`confirmThresholdUsd`).
-
-| Slug | Vendor | in $/M | out $/M | Context |
-|---|---|---|---|---|
-| `openai/gpt-6-astra` | OpenAI | 10.00 | 50.00 | 1,050,000 |
-| `anthropic/claude-fable-5.1` | Anthropic | 10.00 | 50.00 | 1,000,000 |
-| `google/gemini-3.1-pro-preview` | Google | 2.00 | 12.00 | 1,048,576 |
-| `qwen/qwen3.8-max-0902` | Alibaba | 2.00 | 6.00 | 1,000,000 |
-| **Total** | | **24.00** | **118.00** | |
-
-**`smoke`** — one member, for the live smoke test only.
-
-| Slug | Vendor | in $/M | out $/M | Context |
-|---|---|---|---|---|
-| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 | 0.18 | 1,048,576 |
-| **Total** | | **0.09** | **0.18** | |
+| Slug | Vendor | in/out $/M (catalog) | in/out $/M (strict ZDR) | Strict endpoints | Context |
+|---|---|---|---|---|---|
+| `deepseek/deepseek-v4-flash` | DeepSeek | 0.09 / 0.18 | 0.07-0.21 / 0.14-0.56 | 6 | 1,048,576 |
 
 ### Models
 
 One row per distinct slug across every preset above. "Last verified" is the
 date `council.mjs models --verify` last confirmed the slug against the live
-OpenRouter catalog.
+OpenRouter catalog and its strict-ZDR endpoint count against the ZDR list.
 
 | Slug | What it's for | Presets | Known failure modes | Last verified |
 |---|---|---|---|---|
-| `openai/gpt-5.3-codex` | Codex-tuned seat for diff review | `default`, `code` | none known | 2026-09-20 |
-| `openai/gpt-5.5` | General-purpose frontier seat for prose/plan review | `prose` | none known | 2026-09-20 |
-| `openai/gpt-6-astra` | Strongest available OpenAI seat | `max`, `flagship` | none known | 2026-09-20 |
-| `anthropic/claude-fable-5.1` | Strongest available Anthropic seat (ranks above `claude-opus-4.8`) | `flagship` | none known | 2026-09-20 |
-| `anthropic/claude-opus-5` | `max`'s Anthropic seat: newest Opus, paired with the synthesizer's own-vendor discount rule. Same $5/$25 tier as the `opus-4.8` it replaces. | `max` | none known | 2026-09-20 |
-| `anthropic/claude-opus-4.8` | Former `max` seat — **retired 2026-09-20**, superseded by `claude-opus-5` at the same price. Kept as the record of a model that was considered and measured. | none | none known | 2026-09-20 |
-| `google/gemini-3.1-pro-preview` | Google frontier seat | `default`, `code`, `prose`, `max`, `flagship` | none known | 2026-09-20 |
-| `google/gemini-3-flash-preview` | Cheap Google seat for breadth | `crowd` | none known | 2026-09-20 |
-| `deepseek/deepseek-v4-flash` | Cheap, fast seat present in nearly every preset | `default`, `code`, `prose`, `budget`, `crowd`, `max`, `smoke` | **Intermittent empty completions:** a 200 with no content in 4 of 11 real runs in October 2026, independent of input size (62–274 KB failed, 38–261 KB succeeded). Cause unknown — no evidence was kept; since 0.5.0 an empty completion is retried once and every attempt is saved to `failures/`. Timed out at 240 s in late September 2026; none since the 0.4.0 timeout/routing fix. Its predecessor `deepseek-v4-pro` timed out at 240 s on a ~30k-token diff (2026-09-20). | 2026-11-01 |
-| `z-ai/glm-5.3-flash` | Cheap, fast seat present in nearly every preset | `default`, `code`, `prose`, `budget`, `crowd`, `max` | **Runs into the 24k `max_tokens` limit** in 3 of 11 real runs in October 2026 (`parse_failed`, opinion kept as unstructured text): twice a degenerate loop (counting integers, a run of tabs), once reasoning used 23,877 of the 24,000 tokens. Timed out at 240 s in 4 of 4 runs in late September 2026; none in 11 runs since the 0.4.0 fix. Its predecessor `glm-5.2` returned an empty completion (2026-09-20). | 2026-11-01 |
-| `qwen/qwen3.8-flash` | Cheapest four-vendor `budget` seat | `budget`, `crowd` | none known | 2026-09-20 |
-| `qwen/qwen3.8-27b` | Extra `crowd` seat (second Alibaba seat, deliberate exception to one-seat-per-vendor) | `crowd` | none known | 2026-09-20 |
-| `qwen/qwen3.8-max-0902` | Strongest available Alibaba seat | `flagship` | none known | 2026-09-20 |
-| `tencent/hy4-preview` | `crowd` breadth seat | `crowd` | replaced `tencent/hunyuan-a13b-instruct` in this seat (2026-09-20): hunyuan's 131,072-token window was 8× smaller than every other member and capped `crowd`'s whole payload via the trim ladder before anyone checked context windows | 2026-09-20 |
+| `openai/gpt-5.3-codex` | Codex-tuned seat for diff review | `default`, `code`, `retention-ok` | none known; one strict endpoint (Azure), so no fallback | 2026-12-22 |
+| `openai/gpt-5.5` | General-purpose frontier seat for prose/plan review | `prose` | none known; one strict endpoint (Azure) | 2026-12-22 |
+| `openai/gpt-6-astra` | Strongest available OpenAI seat | `max` | none known; one strict endpoint (Azure) | 2026-12-22 |
+| `anthropic/claude-opus-5.5` | `max`'s Anthropic seat: newest Opus with a strict-ZDR endpoint, paired with the synthesizer's own-vendor discount rule. Cheaper than the `opus-5` it replaces (4.00/20.00 against 5.00/25.00). | `max` | none known | 2026-12-22 |
+| `moonshotai/kimi-k3.1-pro` | Replaces Gemini in the ZDR rosters: 38 strict endpoints, one run so far (3 of 4 findings verified) | `default`, `code`, `prose`, `max` | **Long output:** 20,668 completion tokens on a 55k-token diff, 86% of the 24k cap, and the dearest output of the roster ($5-25/M strict). A longer input may truncate it. | 2026-12-22 |
+| `google/gemini-3.1-pro-preview` | Google frontier seat; measured 12 of 12 runs delivered since 2026-11-01 | `retention-ok` | **No strict-ZDR endpoint** (all 3 are Safety Retention, Google on Vertex): fails the preflight in every other preset. | 2026-12-22 |
+| `deepseek/deepseek-v4-flash` | Cheap, fast seat present in nearly every preset | `default`, `code`, `prose`, `budget`, `crowd`, `max`, `retention-ok`, `smoke` | **Intermittent empty completions:** a 200 with no content in 4 of 11 real runs in October 2026 and 1 of 13 since 2026-11-01 (`finish_reason: length`, so reasoning used the output budget; served by Crusoe). Lowest measured precision of the roster: 0.54 (19 verified, 16 refuted). Since 0.5.0 an empty completion is retried once and every attempt is saved to `failures/`. Its sibling `deepseek-v4.1-flash-1214` returned nothing in 4 of 4 attempts (24,000 reasoning tokens, `reasoning.effort` medium and low, all on one provider's priority tier) and is **not** in any preset. | 2026-12-22 |
+| `z-ai/glm-5.3-flash` | Cheap, fast seat present in nearly every preset | `default`, `code`, `prose`, `budget`, `crowd`, `max`, `retention-ok` | **Runs into the 24k `max_tokens` limit** in 3 of 11 real runs in October 2026 (`parse_failed`, opinion kept as unstructured text): twice a degenerate loop, once reasoning used 23,877 of the 24,000 tokens. Timed out at 240 s in 4 of 4 runs in late September 2026; none since the 0.4.0 fix. Catalog price is now 0.11/0.60. | 2026-12-22 |
+| `qwen/qwen4-35b-a3b` | `budget` and `crowd` seat, replacing `qwen3.8-flash` (no ZDR endpoint) | `budget`, `crowd` | unmeasured | 2026-12-22 |
+| `thinkingmachines/inkling-2-small` | `crowd` breadth seat | `crowd` | unmeasured | 2026-12-22 |
+| `minimax/minimax-m3.1-flash` | `crowd` breadth seat | `crowd` | unmeasured | 2026-12-22 |
+| `mistralai/mistral-5-flash` | `crowd` breadth seat; a preview with one strict endpoint | `crowd` | unmeasured; one endpoint | 2026-12-22 |
+
+Retired or rejected, kept as the record of models that were considered:
+`anthropic/claude-opus-5` (superseded by `opus-5.5`), `anthropic/claude-fable-5.1`
+and `qwen/qwen3.8-max-0902` (no ZDR endpoint; `flagship` removed),
+`qwen/qwen3.8-flash` (no ZDR endpoint) and `qwen/qwen3.8-27b` (dropped from `crowd`),
+`tencent/hy4-preview` (gone from the catalog), `google/gemini-3-flash-preview`
+(Safety Retention only), `deepseek/deepseek-v4.1-flash-1214` (see above).
 
 ## Testing
 
@@ -374,6 +394,56 @@ directions.
   and the same request would hit the same limit. Every billed attempt now
   counts toward `actualUsd` and `costs.json`, the recovered ones included.
 
+- **ZDR mode** (2026-12-22): the council works on an OpenRouter account that
+  allows only zero-data-retention providers, and a normal account behaves the
+  same. Seven parts, each a gate in code and tested against the mock server:
+  1. *Strict endpoints.* The facts come from OpenRouter's public list
+     (`GET /endpoints/zdr`), fetched on every run like the catalog. An
+     endpoint is **strict** only when `safety_retention` is explicitly `false`
+     and it has a tag. A Safety Retention endpoint (Google on Vertex, most of
+     OpenAI's own endpoints) is on the list but a ZDR-only account may not use it. A missing
+     or unknown value counts as not strict (fail closed), and a list that
+     cannot be read stops the run (nothing is sent).
+  2. *Preflight.* A seat with no strict endpoint exits 1 before any request,
+     naming the seat and the reason. This is why the Google seats,
+     `qwen3.8-flash`, `qwen3.8-max-0902` and `claude-fable-5.1` of the old
+     rosters had to go.
+  3. *`provider.zdr` and `provider.only`.* The flag is an OR with the account
+     or guardrail setting, so on an account that also allows Safety Retention
+     it still admits those endpoints. Every request therefore also carries
+     `provider.only`: the strict endpoints' tags. A tag that equals, or is the
+     base of, a Safety Retention tag of the same model is dropped (a bare
+     provider slug may match its variants), and a seat with none left is
+     refused. This makes both account types route to the same endpoints. The
+     tag semantics follow OpenRouter's documentation and were confirmed by one
+     live run on a ZDR-only key (see Known Gaps); repeat that run when the
+     roster changes.
+  4. *Price from the ZDR endpoints.* The catalog lists each model's cheapest
+     endpoint; on a ZDR account the request can only reach strict endpoints,
+     which cost up to 30x more for some seats (a `fast` tier, one dear
+     provider). The estimate is the median strict price, the hard-cap worst
+     case the dearest, and `provider.max_price` is that dearest price, so the
+     cap holds even if a price changes.
+  5. *Context.* Strict endpoints can be smaller than the catalog window (262,144
+     tokens against 1,048,576 for several seats). A payload above 80% of a
+     seat's smallest strict endpoint draws a warning; the run goes on.
+  6. *Served-provider record.* `providers.json` (model-keyed, no labels, like
+     `costs.json`) records the provider, tier, generation id and finish reason
+     of every member, and `zdrStrict`: true, false, or null when a response's
+     provider name also belongs to a Safety Retention endpoint (a response
+     names the provider, not the endpoint). Before this, `raw/` scrubbed the
+     provider and `failures/` existed only for failures, so a ZDR audit of a
+     delivered seat was impossible.
+  7. *Leaving ZDR mode.* Only the `retention-ok` preset (`presetPolicy`),
+     `--no-zdr`, `AI_COUNCIL_ZDR=0` or the user's own config turn it off, and
+     the run prints a notice naming which. The repo file `.ai-council.json`
+     is part of the material under review, so it can tighten ZDR but never
+     loosen it: its `zdr: false`, its `presetPolicy`, a preset roster it
+     redefines, and a preset it selects are all ignored for this decision.
+  Not done: `ai-review` shares `openrouter.mjs` and `config.mjs` and so gets
+  the `zdr`, `maxPrice` and `only` options, but does not send them yet; its
+  default model has no strict-ZDR endpoint.
+
 ## Provenance
 
 Designed and built 2026-07-11 in a plan-first session (architecture and
@@ -418,8 +488,24 @@ outcome archive (P7), no-debate non-goal (P8). All maintainer-approved.
 - The consent-before-first-dispatch requirement and the "never self-`--yes`"
   rule are prose (the gate itself is code); a PreToolUse hook intercepting
   `council.mjs .* --yes` is possible future work.
-- Data residency depends on OpenRouter's downstream routing; no per-provider
-  ZDR enforcement in v0.
+- ZDR mode rests on OpenRouter's public list. A guardrail can narrow it
+  further per model group, so a seat can pass the preflight and still be
+  refused at request time; the 404 shows up as a failed member. OpenRouter
+  does not document the status for "no eligible ZDR endpoint", or how `zdr`,
+  `only`, `sort` and `max_price` combine, so the tests assert what is sent,
+  not what OpenRouter does with it. One live run on a ZDR-only key
+  (2026-12-22, `smoke` preset, $0.0003) accepted `provider.only` with the
+  strict tags and was served by a strict endpoint; only a single seat has
+  been checked that way.
+- A single-endpoint seat (`gpt-5.3-codex`, `gpt-5.5`, `gpt-6-astra`: Azure;
+  `mistral-5-flash`: Mistral) has no fallback; quorum 2 covers one lost seat.
+- `providers.json` cannot name the endpoint, only the provider, so a provider
+  with both a strict and a Safety Retention endpoint for a model reads as
+  unconfirmed.
+- Reasoning effort is one value for the whole council. The
+  `deepseek-v4.1-flash-1214` trial failed at medium and at low effort; a
+  per-model effort or a per-request provider pin would make that testable.
+- `ai-review` does not send the ZDR options yet.
 - `--personas` coverage mode has no efficacy evaluation yet (prior art
   supports lens diversity, but nothing here measures it).
 - Anonymization is a soft blind: `roster-key.json` sits readable in the run
@@ -435,6 +521,13 @@ outcome archive (P7), no-debate non-goal (P8). All maintainer-approved.
 
 ## Changelog
 
+- 0.7.0 (2026-12-22): ZDR mode, on by default: a seat without a strict
+  zero-data-retention endpoint exits 1 before any request, requests carry
+  `provider.zdr`, `provider.only` and `provider.max_price`, and cost is priced
+  from the ZDR endpoints. `providers.json` records the serving provider of every
+  member. Rosters rebuilt for a ZDR-only account; Gemini moves to the new
+  `retention-ok` preset, `flagship` is removed — see Design Decisions and
+  `references/MODELS-CHANGELOG.md`.
 - 0.5.0 (2026-11-01): failed and output-limited members leave their full
   responses in `failures/<label>.json`; an empty completion is retried once
   when the budget cap has room; every billed attempt counts toward the actual cost. README prices and the

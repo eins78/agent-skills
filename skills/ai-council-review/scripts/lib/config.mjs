@@ -31,6 +31,8 @@ export class UsageError extends Error {}
  * @property {number} timeoutMs  per-model request timeout
  * @property {string|undefined} reasoningEffort  reasoning.effort sent to models that support it ("none" disables)
  * @property {string|undefined} providerSort  provider.sort routing hint (e.g. "throughput")
+ * @property {boolean} zdr  zero-data-retention mode (default on): every seat must have a strict-ZDR endpoint, requests carry provider.zdr and provider.only, cost is priced from those endpoints. The repo file can tighten this, never loosen it.
+ * @property {string} zdrSource  where the zdr decision came from ("--no-zdr", "AI_COUNCIL_ZDR", ".ai-council.json", "user config", "preset <name>", "default"), for the notice printed when it is off
  * @property {{nonReasoningDefault: number, reasoningDefault: number, models: Record<string, number>}} expectedOutputTokens  per-model cost-estimate basis (mean output tokens); the models map merges across all layers
  * @property {number} maxOutputTokens  max_tokens per request; worst-case cost basis
  * @property {number} quorum     minimum successful members for a usable run
@@ -69,6 +71,60 @@ export function gitToplevel(cwd) {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * @param {unknown} v
+ * @param {string} what
+ * @returns {boolean}
+ */
+function parseBool(v, what) {
+  if (typeof v === "boolean") return v;
+  const s = String(v).trim().toLowerCase();
+  if (["1", "true", "yes", "on"].includes(s)) return true;
+  if (["0", "false", "no", "off"].includes(s)) return false;
+  throw new UsageError(`Invalid ${what}: ${String(v)} (use 1 or 0)`);
+}
+
+/**
+ * ZDR mode and where the decision came from.
+ *
+ * The repo file `.ai-council.json` is part of the material under review, so it
+ * may tighten ZDR (`zdr: true`) but never loosen it: its `zdr: false`, its
+ * `presetPolicy`, the policy of a preset whose roster it redefines, and the
+ * policy of a preset that the repo file itself selected (`preset`) are all
+ * ignored. Turning ZDR off takes a flag, the environment, the user's own
+ * config, or the policy of a preset the person running the council chose.
+ *
+ * @param {object} o
+ * @param {Record<string, string|boolean|undefined>} o.flags
+ * @param {NodeJS.ProcessEnv} o.env
+ * @param {Record<string, unknown>} o.repoConfig
+ * @param {Record<string, unknown>} o.userConfig
+ * @param {Record<string, unknown>} o.presetsFile
+ * @param {string} o.preset
+ * @returns {{zdr: boolean, source: string}}
+ */
+function resolveZdr({ flags, env, repoConfig, userConfig, presetsFile, preset }) {
+  // Which layer chose the preset: when it was the repo file, no policy may loosen anything.
+  const presetFromRepo =
+    preset !== "custom" && flags.preset === undefined && env.AI_COUNCIL_PRESET === undefined && repoConfig.preset !== undefined;
+  if (flags.zdr && flags["no-zdr"]) throw new UsageError("--zdr and --no-zdr contradict each other.");
+  if (flags["no-zdr"]) return { zdr: false, source: "--no-zdr" };
+  if (flags.zdr) return { zdr: true, source: "--zdr" };
+  if (env.AI_COUNCIL_ZDR !== undefined) return { zdr: parseBool(env.AI_COUNCIL_ZDR, "AI_COUNCIL_ZDR"), source: "AI_COUNCIL_ZDR" };
+  if (repoConfig.zdr !== undefined && parseBool(repoConfig.zdr, "zdr in .ai-council.json")) return { zdr: true, source: ".ai-council.json" };
+  if (userConfig.zdr !== undefined) return { zdr: parseBool(userConfig.zdr, "zdr in the user config"), source: "user config" };
+  /** @type {Record<string, {zdr?: unknown}>} */
+  const policy = {
+    .../** @type {Record<string, {zdr?: unknown}>} */ (presetsFile.presetPolicy ?? {}),
+    .../** @type {Record<string, {zdr?: unknown}>} */ (userConfig.presetPolicy ?? {}),
+  };
+  const repoRedefinesRoster = /** @type {Record<string, unknown>} */ (repoConfig.presets ?? {})[preset] !== undefined;
+  if (preset !== "custom" && !presetFromRepo && !repoRedefinesRoster && policy[preset]?.zdr !== undefined) {
+    return { zdr: parseBool(policy[preset].zdr, `presetPolicy.${preset}.zdr`), source: `preset ${preset}` };
+  }
+  return { zdr: presetsFile.zdr === undefined ? true : parseBool(presetsFile.zdr, "zdr in presets.json"), source: "default" };
 }
 
 /**
@@ -159,6 +215,12 @@ export function resolveConfig({ flags, env, cwd }) {
     }
   }
   if (models.length === 0) throw new UsageError("Council roster is empty.");
+
+  // ZDR mode: on unless something says otherwise. Precedence: --zdr/--no-zdr >
+  // AI_COUNCIL_ZDR > repo/user `zdr` > the policy of the chosen preset (only
+  // retention-ok turns it off) > on. A custom --models roster has no preset
+  // policy, so it is always ZDR-checked unless a flag or setting says no.
+  const { zdr, source: zdrSource } = resolveZdr({ flags, env, repoConfig, userConfig, presetsFile, preset });
   const dupes = models.filter((m, i) => models.indexOf(m) !== i);
   if (dupes.length > 0) {
     // Manifest entries and raw/reviews filenames are keyed by slug — a
@@ -183,6 +245,8 @@ export function resolveConfig({ flags, env, cwd }) {
     providerSort: /** @type {string|undefined} */ (
       pick("provider-sort", "AI_COUNCIL_PROVIDER_SORT", "providerSort")
     ),
+    zdr,
+    zdrSource,
     expectedOutputTokens,
     maxOutputTokens: num(pick("max-output-tokens", "AI_COUNCIL_MAX_OUTPUT_TOKENS", "maxOutputTokens") ?? 24000, "maxOutputTokens"),
     quorum: num(pick("quorum", "AI_COUNCIL_QUORUM", "quorum"), "quorum"),
