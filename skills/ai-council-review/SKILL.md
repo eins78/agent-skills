@@ -28,7 +28,7 @@ the council cannot: verify findings against the actual repository.
 
 This is the heavyweight sibling of `ai-review` (one model, streamed, ~$0.06 by default). A
 council run costs real money — from well under a cent (`budget`) to over $1
-(`flagship`, which trips the confirmation gate on anything beyond a small
+(`max`, which trips the confirmation gate on anything beyond a small
 diff). See the per-preset tables in README.md for exact pricing. Use it for
 high-stakes decisions, not routine diffs.
 
@@ -45,8 +45,18 @@ proprietary code this means unreleased source leaves the machine.
   in this session carries over; do not re-ask per run.
 - Reduce exposure: review the diff, not the whole tree; never include `.env`
   files, credentials, or customer data in the input.
+- **ZDR mode is on by default.** Every seat must have a strict
+  zero-data-retention endpoint on OpenRouter's public list (a Safety
+  Retention endpoint does not count), or the run exits 1 before anything is
+  sent. Requests carry `provider.zdr` and a `provider.only` allowlist of the
+  strict endpoints, so they reach only those, on a ZDR-only account and on a
+  normal one alike. The preset `retention-ok` and the flag `--no-zdr` turn it
+  off (the run then prints a notice naming why). A repo's `.ai-council.json`
+  can tighten ZDR but not loosen it. After a run,
+  `providers.json` in the run directory shows which provider served each seat.
 - Account-wide tightening: OpenRouter privacy settings (disable logging,
-  restrict to ZDR-eligible providers).
+  restrict to ZDR-eligible providers). A ZDR-only account works with the
+  default presets as they are.
 
 ## Prerequisites
 
@@ -69,6 +79,10 @@ proprietary code this means unreleased source leaves the machine.
 - **Never pass `--yes` on your own.** `--yes` asserts that your human partner
   saw the printed cost estimate and approved it *in this session*. Budget
   gate refusals (exit 3) are a stop, not an obstacle to route around.
+- **Never pass `--no-zdr` or `--preset retention-ok` on your own.** They
+  send the review to providers that may keep it. Only your human partner
+  decides that, in this session, after reading the exit-1 message that names
+  the seat.
 - **Never skip the synthesis protocol.** Raw per-model output is not the
   deliverable; the verified, dissent-preserving report is.
 
@@ -127,7 +141,7 @@ flaky seat, not for synthesis.
 | Exit | Meaning | Your move |
 |---|---|---|
 | 0 | Quorum met (check `degraded` in manifest) | Synthesize (step 4) |
-| 1 | Usage/input error (bad slug, empty diff, oversized payload) | Fix per the message; slug errors include suggestions — update roster, retry |
+| 1 | Usage/input error (bad slug, empty diff, oversized payload, a seat with no strict-ZDR endpoint, an unreadable ZDR list) | Fix per the message; slug errors include suggestions — update roster, retry. For a ZDR refusal, choose other seats or a strict-ZDR preset; opting out of ZDR is your human partner's call |
 | 2 | Quorum failed | Report which members failed and why; ask your human partner (fewer members, another preset, retry later); do NOT synthesize or self-substitute. `ai-review` uses the same API and key, so it is not a fallback for an OpenRouter outage |
 | 3 | Budget gate blocked (nothing sent) | Relay the estimate to your human partner; only proceed how they decide |
 | 4 | API key missing/rejected | Ask your human partner to set `AI_COUNCIL_OPENROUTER_API_KEY` (or `OPENROUTER_API_KEY`) |
@@ -191,15 +205,20 @@ a council run follows an earlier run of the same material:
 Precedence: flags > `AI_COUNCIL_*` env > repo `.ai-council.json` >
 `~/.config/ai-council-review/config.json` > bundled
 `references/presets.json` (presets: `default`, `code`, `prose`, `budget`,
-`crowd`, `max`, `flagship`, `smoke` — see README.md for per-preset rosters
+`crowd`, `max`, `retention-ok`, `smoke` — see README.md for per-preset rosters
 and pricing; scalars: `budgetUsd`, `confirmThresholdUsd`, `timeoutMs`,
-`quorum`, `preset`, `reasoningEffort`, `providerSort`, and the object
-`expectedOutputTokens`, set in config files only, whose `models` map merges
-across the layers).
+`quorum`, `preset`, `reasoningEffort`, `providerSort`, `zdr`, and the objects
+`expectedOutputTokens` and `presetPolicy`, set in config files only;
+`expectedOutputTokens.models` merges across the layers, and `presetPolicy`
+is where a preset turns ZDR mode off).
 
 The cost estimate prices each member from OpenRouter's live catalog on every
 run and assumes the average output length measured for that model (reasoning
-models write about 9,000 tokens); the hard cap uses the worst case.
+models write about 9,000 tokens); the hard cap uses the worst case. In ZDR
+mode the price comes from the member's strict-ZDR endpoints instead of the
+catalog's cheapest endpoint: the estimate at their median, the hard cap at
+the dearest one, and each request carries that dearest price as
+`provider.max_price`.
 
 `reasoningEffort` (`--reasoning-effort` / `AI_COUNCIL_REASONING_EFFORT`,
 bundled default `"medium"`) sets `reasoning.effort` on every request — but
@@ -212,6 +231,7 @@ bundled default `"throughput"`) sets `provider.sort` — a routing hint, not a
 model capability, so it's sent to every member unconditionally.
 
 Useful env: `OPENROUTER_BASE_URL` (testing), `COUNCIL_TIMEOUT_MS`,
+`AI_COUNCIL_ZDR` (`0` turns ZDR mode off, like `--no-zdr`),
 `REVIEW_BASE_BRANCH` (for `--branch`).
 
 Run artifacts live under `~/.local/state/ai-council-review/<repo>/<run-id>/`

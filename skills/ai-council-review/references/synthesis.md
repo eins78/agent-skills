@@ -19,6 +19,10 @@ From `RUN_DIR` (printed by the dispatch script):
 - `costs.json` — actual cost per **model** (model-keyed, no labels — safe to
   read anytime; per-label costs would correlate with the per-model estimate
   and break the blind)
+- `providers.json` — model-keyed (no labels, like `costs.json`): which
+  provider served each seat, its tier and generation id, and whether every
+  response came from a strict-ZDR endpoint of that model (`zdrStrict`). Safe
+  to read anytime. It is a run-quality record, not a finding.
 - `request-meta.json` — what was reviewed, config snapshot, cost estimate
 - `failures/member-X.json` — present only for a member that failed, needed a
   retry or hit the output limit (`diagnostics` in its manifest entry points here): every
@@ -124,9 +128,8 @@ Rules that override intuition:
 - Member identities stay anonymized through this step (see Inputs). If
   identities are somehow known anyway (custom tooling, an old run layout),
   apply the fallback rule: **discount pairwise agreement between you and
-  any member from your own vendor** (the `max` and `flagship` presets each
-  include an Anthropic model — `claude-opus-5` and `claude-fable-5.1`
-  respectively — and you are one).
+  any member from your own vendor** (the `max` preset includes an Anthropic
+  model, `claude-opus-5.5`, and you are one).
 - If `--personas` was used (`manifest.personas: true`), agreement counting
   is INVALID — members had different assignments. Switch to coverage mode:
   report per-lens findings without consensus framing.
