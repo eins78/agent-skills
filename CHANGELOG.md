@@ -1,5 +1,19 @@
 # @eins78/agent-skills
 
+## 5.4.0
+
+### Minor Changes
+
+- [#132](https://github.com/eins78/agent-skills/pull/132) [`27cb73b`](https://github.com/eins78/agent-skills/commit/27cb73b46159412d6dcdcf8380403fe799eaaa90) Thanks [@eins78-agents](https://github.com/apps/eins78-agents)! - **`ai-council-review`** — runs on an OpenRouter account that allows only zero-data-retention providers, and the default council changes to fit.
+
+  ZDR mode is on by default: a seat with no strict ZDR endpoint is refused before any request, requests are limited to those endpoints, and cost is priced from them. Gemini and the seats without a ZDR endpoint leave the presets; the new `retention-ok` preset (or `--no-zdr`) keeps Gemini for accounts that allow data retention, and `flagship` is removed. Each run now records which provider served every member.
+
+### Patch Changes
+
+- [#132](https://github.com/eins78/agent-skills/pull/132) [`27cb73b`](https://github.com/eins78/agent-skills/commit/27cb73b46159412d6dcdcf8380403fe799eaaa90) Thanks [@eins78-agents](https://github.com/apps/eins78-agents)! - **`ai-review`** — picks up the council's updated OpenRouter library; behaviour is unchanged.
+
+  The shared library gained optional ZDR request fields and a stricter config resolver. `ai-review` does not send the new fields yet.
+
 ## 5.3.0
 
 ### Minor Changes
