@@ -1,5 +1,5 @@
 {
-  "$comment": "Council presets for ai-council-review. Data, not code: model slugs churn — fixing a deprecated slug is a one-line patch here. All slugs verified live against https://openrouter.ai/api/v1/models on 2026-09-20 (council.mjs models --verify). See references/MODELS-CHANGELOG.md for roster history and the trigger behind each swap — models are external dependencies and sit outside this skill's semver contract. Users can override any of this via a repo .ai-council.json or ~/.config/ai-council-review/config.json. expectedOutputTokens are mean output tokens per review from 51 council runs with reasoning effort medium (2026-10-01 to 2026-11-02); the model's own entry wins, else reasoningDefault for a model that supports reasoning, else nonReasoningDefault. They only move the cost estimate; the hard cap uses maxOutputTokens.",
+  "$comment": "Council presets for ai-council-review. Data, not code: model slugs churn — fixing a deprecated slug is a one-line patch here. Every preset except `retention-ok` is strict-ZDR: each seat has at least one endpoint that OpenRouter's public ZDR list (GET /api/v1/endpoints/zdr) marks safety_retention:false, so the roster runs on an account that allows only zero-data-retention providers. `presetPolicy` below is where a preset turns ZDR mode off; the dispatcher refuses a seat without a strict endpoint before any request is sent. All slugs verified live against https://openrouter.ai/api/v1/models on 2026-12-22 (council.mjs models --verify); the ZDR facts were read from the endpoint list the same day. See references/MODELS-CHANGELOG.md for roster history and the trigger behind each swap — models are external dependencies and sit outside this skill's semver contract. Users can override any of this via a repo .ai-council.json or ~/.config/ai-council-review/config.json. expectedOutputTokens are mean output tokens per review from council runs with reasoning effort medium; the model's own entry wins, else reasoningDefault for a model that supports reasoning, else nonReasoningDefault. They only move the cost estimate; the hard cap uses maxOutputTokens and, in ZDR mode, the dearest strict endpoint's price.",
   "confirmThresholdUsd": 1,
   "budgetUsd": 5,
   "timeoutMs": 600000,
@@ -10,6 +10,7 @@
     "reasoningDefault": 9000,
     "models": {
       "google/gemini-3.1-pro-preview": 9500,
+      "moonshotai/kimi-k3.1-pro": 20000,
       "openai/gpt-5.3-codex": 3000,
       "openai/gpt-5.5": 5200,
       "z-ai/glm-5.3-flash": 11000,
@@ -18,50 +19,53 @@
   },
   "maxOutputTokens": 24000,
   "quorum": 2,
+  "presetPolicy": {
+    "retention-ok": { "zdr": false }
+  },
   "presets": {
     "default": [
       "openai/gpt-5.3-codex",
-      "google/gemini-3.1-pro-preview",
+      "moonshotai/kimi-k3.1-pro",
       "deepseek/deepseek-v4-flash",
       "z-ai/glm-5.3-flash"
     ],
     "code": [
       "openai/gpt-5.3-codex",
-      "google/gemini-3.1-pro-preview",
+      "moonshotai/kimi-k3.1-pro",
       "deepseek/deepseek-v4-flash",
       "z-ai/glm-5.3-flash"
     ],
     "prose": [
       "openai/gpt-5.5",
-      "google/gemini-3.1-pro-preview",
+      "moonshotai/kimi-k3.1-pro",
       "deepseek/deepseek-v4-flash",
       "z-ai/glm-5.3-flash"
     ],
     "budget": [
-      "qwen/qwen3.8-flash",
+      "qwen/qwen4-35b-a3b",
       "deepseek/deepseek-v4-flash",
       "z-ai/glm-5.3-flash"
     ],
     "crowd": [
-      "qwen/qwen3.8-flash",
+      "qwen/qwen4-35b-a3b",
       "deepseek/deepseek-v4-flash",
       "z-ai/glm-5.3-flash",
-      "qwen/qwen3.8-27b",
-      "tencent/hy4-preview",
-      "google/gemini-3-flash-preview"
+      "thinkingmachines/inkling-2-small",
+      "minimax/minimax-m3.1-flash",
+      "mistralai/mistral-5-flash"
     ],
     "max": [
-      "anthropic/claude-opus-5",
+      "anthropic/claude-opus-5.5",
       "openai/gpt-6-astra",
-      "google/gemini-3.1-pro-preview",
+      "moonshotai/kimi-k3.1-pro",
       "deepseek/deepseek-v4-flash",
       "z-ai/glm-5.3-flash"
     ],
-    "flagship": [
-      "openai/gpt-6-astra",
-      "anthropic/claude-fable-5.1",
+    "retention-ok": [
+      "openai/gpt-5.3-codex",
       "google/gemini-3.1-pro-preview",
-      "qwen/qwen3.8-max-0902"
+      "deepseek/deepseek-v4-flash",
+      "z-ai/glm-5.3-flash"
     ],
     "smoke": [
       "deepseek/deepseek-v4-flash"

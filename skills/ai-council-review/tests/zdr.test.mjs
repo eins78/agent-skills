@@ -1,0 +1,317 @@
+// @ts-check
+/**
+ * Offline tests for the ZDR layer: the endpoint list, the strict-ZDR rule,
+ * pricing and context from the ZDR endpoints, the served-provider record,
+ * config resolution, and the `provider.zdr` / `provider.max_price` request
+ * fields of both completion functions.
+ *
+ * "Strict ZDR" = an endpoint OpenRouter lists with `safety_retention: false`.
+ * A Safety Retention endpoint is on the public list too, but a ZDR-only
+ * account may not use it.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { mkdtempSync, rmSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { getZdrEndpoints, chatCompletion, chatCompletionStream } from "../scripts/lib/openrouter.mjs";
+import {
+  strictEndpoints,
+  zdrPreflight,
+  applyZdrPrices,
+  maxPriceFor,
+  contextWarnings,
+  servedRecord,
+} from "../scripts/lib/zdr.mjs";
+import { worstCaseRequestUsd, estimateCost } from "../scripts/lib/budget.mjs";
+import { resolveConfig, UsageError } from "../scripts/lib/config.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+/** One endpoint as `GET /endpoints/zdr` returns it (only the fields the skill reads). */
+const ep = (/** @type {string} */ model, /** @type {string} */ provider, /** @type {Record<string, unknown>} */ more = {}) => ({
+  model_id: model,
+  provider_name: provider,
+  tag: provider.toLowerCase(),
+  context_length: 1_000_000,
+  pricing: { prompt: "0.000001", completion: "0.000004" },
+  safety_retention: false,
+  ...more,
+});
+
+/** @param {unknown[]} data */
+async function withZdrServer(data, /** @type {(baseUrl: string) => Promise<void>} */ fn) {
+  const server = createServer((req, res) => {
+    if (req.url === "/endpoints/zdr") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data }));
+    } else {
+      res.writeHead(404).end();
+    }
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
+  const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+  try {
+    await fn(`http://127.0.0.1:${port}`);
+  } finally {
+    server.close();
+  }
+}
+
+test("getZdrEndpoints groups endpoints by model and marks Safety Retention ones as not strict", async () => {
+  await withZdrServer(
+    [
+      ep("a/one", "Azure"),
+      ep("a/one", "OpenAI", { safety_retention: true }),
+      ep("b/two", "Morph", { pricing: { prompt: "0.0000005", completion: "0.000002" }, context_length: 262144 }),
+    ],
+    async (baseUrl) => {
+      const zdr = await getZdrEndpoints({ baseUrl });
+      assert.deepEqual([...zdr.keys()].sort(), ["a/one", "b/two"]);
+      const one = zdr.get("a/one") ?? [];
+      assert.deepEqual(one.map((e) => [e.provider, e.strict]), [["Azure", true], ["OpenAI", false]]);
+      const two = zdr.get("b/two")?.[0];
+      assert.equal(two?.promptPrice, 0.0000005);
+      assert.equal(two?.completionPrice, 0.000002);
+      assert.equal(two?.contextLength, 262144);
+    },
+  );
+});
+
+test("getZdrEndpoints throws when the list cannot be fetched (the caller fails closed)", async () => {
+  const server = createServer((_req, res) => res.writeHead(503).end());
+  await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
+  const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+  try {
+    await assert.rejects(getZdrEndpoints({ baseUrl: `http://127.0.0.1:${port}` }), /ZDR endpoint list.*HTTP 503/);
+  } finally {
+    server.close();
+  }
+});
+
+/** @param {unknown[]} data */
+async function zdrMapOf(data) {
+  /** @type {Map<string, import("../scripts/lib/openrouter.mjs").ZdrEndpoint[]>} */
+  let out = new Map();
+  await withZdrServer(data, async (baseUrl) => {
+    out = await getZdrEndpoints({ baseUrl });
+  });
+  return out;
+}
+
+test("strictEndpoints keeps only safety_retention:false endpoints", async () => {
+  const zdr = await zdrMapOf([ep("a/one", "Azure"), ep("a/one", "OpenAI", { safety_retention: true })]);
+  assert.deepEqual(strictEndpoints(zdr, "a/one").map((e) => e.provider), ["Azure"]);
+  assert.deepEqual(strictEndpoints(zdr, "not/listed"), []);
+});
+
+test("zdrPreflight names every seat without a strict endpoint, split by reason", async () => {
+  const zdr = await zdrMapOf([
+    ep("ok/model", "Azure"),
+    ep("google/gemini", "Google", { safety_retention: true }),
+    ep("google/gemini", "Google", { safety_retention: true, tag: "priority" }),
+  ]);
+  const r = zdrPreflight({ models: ["ok/model", "google/gemini", "gone/model"], zdrMap: zdr });
+  assert.deepEqual(r.ok, ["ok/model"]);
+  assert.deepEqual(r.safetyRetentionOnly, ["google/gemini"]);
+  assert.deepEqual(r.notListed, ["gone/model"]);
+  assert.equal(r.pass, false);
+  assert.equal(zdrPreflight({ models: ["ok/model"], zdrMap: zdr }).pass, true);
+});
+
+test("applyZdrPrices prices the estimate at the median strict endpoint and the worst case at the highest", async () => {
+  const zdr = await zdrMapOf([
+    ep("m/x", "A", { pricing: { prompt: "0.000001", completion: "0.000010" } }),
+    ep("m/x", "B", { pricing: { prompt: "0.000002", completion: "0.000020" } }),
+    ep("m/x", "C", { pricing: { prompt: "0.000009", completion: "0.000090" } }),
+    ep("m/x", "D", { safety_retention: true, pricing: { prompt: "0.5", completion: "0.5" } }), // never counted
+  ]);
+  /** @type {Map<string, import("../scripts/lib/openrouter.mjs").ModelInfo>} */
+  const catalog = new Map([
+    ["m/x", { id: "m/x", contextLength: 1_000_000, promptPrice: 0.0000005, completionPrice: 0.000005, supportedParameters: ["reasoning"] }],
+  ]);
+  const priced = applyZdrPrices({ catalog, zdrMap: zdr, models: ["m/x"] });
+  const info = priced.get("m/x");
+  assert.equal(info?.promptPrice, 0.000002); // median of 1, 2, 9
+  assert.equal(info?.completionPrice, 0.00002);
+  assert.equal(info?.worstPromptPrice, 0.000009);
+  assert.equal(info?.worstCompletionPrice, 0.00009);
+  assert.deepEqual(info?.supportedParameters, ["reasoning"]);
+  assert.equal(catalog.get("m/x")?.promptPrice, 0.0000005, "the original catalog entry is not mutated");
+
+  // the expected cost uses the median, the hard-cap worst case the highest
+  const est = estimateCost({ payload: "x".repeat(4000), models: ["m/x"], catalog: priced, outputTokensPerModel: 1000, maxOutputTokens: 24000 });
+  assert.ok(Math.abs(est.perModel[0].usd - (est.inputTokens * 0.000002 + 1000 * 0.00002)) < 1e-12);
+  assert.ok(Math.abs(est.worstCaseUsd - (est.inputTokens * 0.000009 + 24000 * 0.00009)) < 1e-9);
+});
+
+test("worstCaseRequestUsd falls back to the plain price when no worst-case price is set", () => {
+  /** @type {Map<string, import("../scripts/lib/openrouter.mjs").ModelInfo>} */
+  const catalog = new Map([["m/y", { id: "m/y", contextLength: 1, promptPrice: 0.000001, completionPrice: 0.000002, supportedParameters: [] }]]);
+  const usd = worstCaseRequestUsd({ model: "m/y", inputTokens: 1000, catalog, maxOutputTokens: 100 });
+  assert.ok(Math.abs(usd - (1000 * 0.000001 + 100 * 0.000002)) < 1e-12);
+});
+
+test("maxPriceFor returns the highest strict price in USD per million tokens", async () => {
+  const zdr = await zdrMapOf([
+    ep("m/x", "A", { pricing: { prompt: "0.0000009", completion: "0.0000036" } }),
+    ep("m/x", "B", { pricing: { prompt: "0.0000002", completion: "0.0000010" } }),
+  ]);
+  assert.deepEqual(maxPriceFor("m/x", zdr), { prompt: 0.9, completion: 3.6 });
+  assert.equal(maxPriceFor("none/here", zdr), undefined);
+});
+
+test("contextWarnings flags a seat whose smallest strict endpoint cannot hold the payload", async () => {
+  const zdr = await zdrMapOf([
+    ep("k/big", "A", { context_length: 1_048_576 }),
+    ep("k/big", "B", { context_length: 262_144 }),
+    ep("k/small", "A", { context_length: 1_048_576 }),
+  ]);
+  assert.deepEqual(contextWarnings({ models: ["k/big", "k/small"], zdrMap: zdr, inputTokens: 100_000 }), []);
+  const w = contextWarnings({ models: ["k/big", "k/small"], zdrMap: zdr, inputTokens: 250_000 });
+  assert.equal(w.length, 1);
+  assert.match(w[0], /k\/big/);
+  assert.match(w[0], /262,?144/);
+});
+
+test("servedRecord reads provider, tier, generation id and finish reason from every attempt", async () => {
+  const zdr = await zdrMapOf([ep("m/x", "Morph"), ep("m/x", "Azure")]);
+  const rec = servedRecord({
+    model: "m/x",
+    zdrMap: zdr,
+    attempts: [
+      { response: { id: "gen-1", provider: "Morph", service_tier: "priority", choices: [{ finish_reason: "length" }] } },
+      { response: { id: "gen-2", provider: "Azure", service_tier: "default", choices: [{ finish_reason: "stop" }] } },
+    ],
+  });
+  assert.deepEqual(rec.providers, ["Morph", "Azure"]);
+  assert.deepEqual(rec.serviceTiers, ["priority", "default"]);
+  assert.deepEqual(rec.generationIds, ["gen-1", "gen-2"]);
+  assert.equal(rec.finishReason, "stop");
+  assert.equal(rec.zdrStrict, true);
+});
+
+test("servedRecord: a provider that is not a strict endpoint of the model is zdrStrict false; no response is null", async () => {
+  const zdr = await zdrMapOf([ep("m/x", "Azure"), ep("m/x", "Google", { safety_retention: true })]);
+  const viaGoogle = servedRecord({ model: "m/x", zdrMap: zdr, attempts: [{ response: { id: "g", provider: "Google", choices: [{ finish_reason: "stop" }] } }] });
+  assert.equal(viaGoogle.zdrStrict, false, "Safety Retention is not strict ZDR");
+  const nothing = servedRecord({ model: "m/x", zdrMap: zdr, attempts: [{ httpStatus: 404, body: "no endpoints" }] });
+  assert.deepEqual(nothing.providers, []);
+  assert.equal(nothing.zdrStrict, null);
+  const noList = servedRecord({ model: "m/x", zdrMap: undefined, attempts: [{ response: { id: "g", provider: "Azure", choices: [] } }] });
+  assert.equal(noList.zdrStrict, null, "without the ZDR list nothing can be said");
+});
+
+/**
+ * One request against a capture server; returns the JSON body that was sent.
+ * @param {(baseUrl: string) => Promise<unknown>} call
+ * @param {boolean} stream
+ */
+async function capturedBody(call, stream) {
+  /** @type {any} */
+  let sent;
+  const server = createServer((req, res) => {
+    let raw = "";
+    req.on("data", (c) => (raw += c));
+    req.on("end", () => {
+      sent = JSON.parse(raw);
+      if (stream) {
+        res.writeHead(200, { "content-type": "text/event-stream" });
+        res.end('data: {"choices":[{"delta":{"content":"hi"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+      } else {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ id: "g", choices: [{ message: { content: "hi" }, finish_reason: "stop" }], usage: {} }));
+      }
+    });
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", () => r(undefined)));
+  const { port } = /** @type {import("node:net").AddressInfo} */ (server.address());
+  try {
+    await call(`http://127.0.0.1:${port}`);
+  } finally {
+    server.close();
+  }
+  return sent;
+}
+
+const BASE_OPTS = { apiKey: "sk-or-test", model: "m/x", messages: [{ role: "user", content: "hi" }], timeoutMs: 5000 };
+
+test("chatCompletion sends provider.zdr and provider.max_price only when asked to", async () => {
+  const on = await capturedBody(
+    (baseUrl) => chatCompletion({ ...BASE_OPTS, baseUrl, responseFormat: undefined, temperature: undefined, providerSort: "throughput", zdr: true, maxPrice: { prompt: 0.9, completion: 3.6 } }),
+    false,
+  );
+  assert.deepEqual(on.provider, { sort: "throughput", zdr: true, max_price: { prompt: 0.9, completion: 3.6 } });
+  const off = await capturedBody((baseUrl) => chatCompletion({ ...BASE_OPTS, baseUrl, responseFormat: undefined, temperature: undefined, providerSort: "throughput" }), false);
+  assert.deepEqual(off.provider, { sort: "throughput" });
+  assert.ok(!("zdr" in off.provider) && !("max_price" in off.provider));
+});
+
+test("chatCompletionStream sends provider.zdr and provider.max_price as well", async () => {
+  const on = await capturedBody(
+    (baseUrl) => chatCompletionStream({ ...BASE_OPTS, baseUrl, providerSort: "throughput", zdr: true, maxPrice: { prompt: 1, completion: 2 }, onText: () => {} }),
+    true,
+  );
+  assert.deepEqual(on.provider, { sort: "throughput", zdr: true, max_price: { prompt: 1, completion: 2 } });
+  const off = await capturedBody((baseUrl) => chatCompletionStream({ ...BASE_OPTS, baseUrl, onText: () => {} }), true);
+  assert.equal(off.provider, undefined);
+});
+
+/** @param {{flags?: Record<string, string|boolean|undefined>, env?: Record<string, string>, user?: object}} o */
+function cfg({ flags = {}, env = {}, user } = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "council-cfg-"));
+  try {
+    if (user) {
+      mkdirSync(join(dir, "ai-council-review"), { recursive: true });
+      writeFileSync(join(dir, "ai-council-review", "config.json"), JSON.stringify(user));
+    }
+    return resolveConfig({ flags, env: { XDG_CONFIG_HOME: dir, ...env }, cwd: dir });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("config: zdr is on by default; flag, env and preset policy turn it off", () => {
+  assert.equal(cfg().zdr, true);
+  assert.equal(cfg({ flags: { "no-zdr": true } }).zdr, false);
+  assert.equal(cfg({ env: { AI_COUNCIL_ZDR: "0" } }).zdr, false);
+  assert.equal(cfg({ env: { AI_COUNCIL_ZDR: "false" } }).zdr, false);
+  assert.equal(cfg({ env: { AI_COUNCIL_ZDR: "1" } }).zdr, true);
+  assert.equal(cfg({ flags: { preset: "retention-ok" } }).zdr, false, "the retention-ok preset turns zdr off");
+  assert.equal(cfg({ flags: { preset: "retention-ok", zdr: true } }).zdr, true, "an explicit --zdr wins over the preset policy");
+  assert.equal(cfg({ flags: { preset: "code" } }).zdr, true);
+  assert.equal(cfg({ flags: { models: "a/b,c/d" } }).zdr, true, "a custom roster is ZDR-checked");
+});
+
+test("config: --zdr with --no-zdr, or a bad AI_COUNCIL_ZDR, is a usage error", () => {
+  assert.throws(() => cfg({ flags: { zdr: true, "no-zdr": true } }), UsageError);
+  assert.throws(() => cfg({ env: { AI_COUNCIL_ZDR: "maybe" } }), /AI_COUNCIL_ZDR/);
+});
+
+test("config: a user preset can carry its own zdr policy", () => {
+  const user = { presets: { open: ["a/b", "c/d"] }, presetPolicy: { open: { zdr: false } } };
+  assert.equal(cfg({ flags: { preset: "open" }, user }).zdr, false);
+});
+
+test("presets.json: ZDR rosters hold no Gemini, retention-ok is the only preset with zdr off, flagship is gone", () => {
+  const file = JSON.parse(readFileSync(join(HERE, "..", "references", "presets.json"), "utf8"));
+  assert.equal(file.presets.flagship, undefined);
+  const off = Object.entries(file.presetPolicy ?? {}).filter(([, p]) => /** @type {any} */ (p).zdr === false).map(([n]) => n);
+  assert.deepEqual(off, ["retention-ok"]);
+  for (const [name, models] of Object.entries(file.presets)) {
+    const gemini = /** @type {string[]} */ (models).filter((m) => m.startsWith("google/"));
+    if (name === "retention-ok") assert.ok(gemini.length > 0, "retention-ok is where Gemini lives");
+    else assert.deepEqual(gemini, [], `${name} must not hold a Google seat (Safety Retention only)`);
+    assert.equal(new Set(/** @type {string[]} */ (models)).size, /** @type {string[]} */ (models).length, `${name} has a duplicate seat`);
+    // smoke is one seat on purpose: the live smoke test runs it with --quorum 1
+    if (name !== "smoke") assert.ok(/** @type {string[]} */ (models).length >= file.quorum, `${name} needs at least quorum (${file.quorum}) seats`);
+  }
+  assert.deepEqual(file.presets.smoke, ["deepseek/deepseek-v4-flash"]);
+  assert.deepEqual(file.presets.default, file.presets.code);
+  assert.ok(!JSON.stringify(file.presets).includes("deepseek-v4.1-flash-1214"), "the trial seat that returned nothing stays out");
+  for (const name of ["default", "code", "prose", "max", "retention-ok"]) {
+    assert.ok(file.presets[name].includes("deepseek/deepseek-v4-flash"), `${name} keeps the measured DeepSeek seat`);
+  }
+});

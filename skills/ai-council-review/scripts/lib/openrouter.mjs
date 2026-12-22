@@ -28,7 +28,55 @@ export function redact(text, apiKey) {
  * @property {number} promptPrice     USD per token
  * @property {number} completionPrice USD per token
  * @property {string[]} supportedParameters
+ * @property {number} [worstPromptPrice]     USD per token at the dearest endpoint the request may be routed to (set from the ZDR list; the hard cap prices at this, the estimate at promptPrice)
+ * @property {number} [worstCompletionPrice] same, for output tokens
  */
+
+/**
+ * One endpoint of the public ZDR list (`GET /endpoints/zdr`).
+ *
+ * @typedef {object} ZdrEndpoint
+ * @property {string} provider        provider name, as a completion response reports it ("provider")
+ * @property {string} tag             endpoint tag, e.g. "morph/fast" (tier and region)
+ * @property {number} promptPrice     USD per token
+ * @property {number} completionPrice USD per token
+ * @property {number} contextLength   tokens this endpoint accepts
+ * @property {boolean} strict         true when `safety_retention` is false: usable on a ZDR-only account. A Safety Retention endpoint is on the list too, but such an account may not use it.
+ */
+
+/**
+ * Fetch the public ZDR endpoint list, grouped by model slug. Never cached,
+ * no auth required, like the catalog. Throws when the list cannot be read:
+ * a caller that must enforce ZDR fails closed on that.
+ *
+ * @param {object} opts
+ * @param {string} opts.baseUrl
+ * @returns {Promise<Map<string, ZdrEndpoint[]>>}
+ */
+export async function getZdrEndpoints({ baseUrl }) {
+  const res = await fetch(`${baseUrl}/endpoints/zdr`, { headers: { ...ATTRIBUTION_HEADERS } });
+  if (!res.ok) {
+    throw new Error(`Failed to fetch the ZDR endpoint list: HTTP ${res.status} ${res.statusText}`);
+  }
+  const payload = /** @type {{data: unknown[]}} */ (await res.json());
+  /** @type {Map<string, ZdrEndpoint[]>} */
+  const byModel = new Map();
+  for (const entry of payload.data ?? []) {
+    const e = /** @type {any} */ (entry);
+    if (!e?.model_id) continue;
+    const list = byModel.get(e.model_id) ?? [];
+    list.push({
+      provider: String(e.provider_name ?? ""),
+      tag: String(e.tag ?? ""),
+      promptPrice: Number(e.pricing?.prompt ?? 0),
+      completionPrice: Number(e.pricing?.completion ?? 0),
+      contextLength: Number(e.context_length ?? 0),
+      strict: e.safety_retention !== true,
+    });
+    byModel.set(e.model_id, list);
+  }
+  return byModel;
+}
 
 /**
  * Fetch the public model catalog. Never cached: the price must be current on
@@ -159,6 +207,10 @@ function emptyDetail(json) {
  *   support it is a 400, not a graceful ignore
  * @param {string} [opts.providerSort] provider.sort value (e.g. "throughput") — a routing hint,
  *   not a model capability, so it is safe to send unconditionally
+ * @param {boolean} [opts.zdr] send provider.zdr: true — the request is routed only to ZDR endpoints. It
+ *   combines with an account or guardrail ZDR setting as an OR; it never loosens one.
+ * @param {{prompt: number, completion: number}} [opts.maxPrice] provider.max_price in USD per million
+ *   tokens: no endpoint dearer than this is used
  * @param {(string|undefined)[]} [opts.redactAlso] further secrets to redact from every record and
  *   message, e.g. an API key that is set in the environment but not the one being sent
  * @param {() => boolean} [opts.mayRetryEmpty] asked before retrying an empty completion; return
@@ -183,6 +235,8 @@ export async function chatCompletion(opts) {
   const provider = {};
   if (responseFormat) provider.require_parameters = true;
   if (providerSort) provider.sort = providerSort;
+  if (opts.zdr) provider.zdr = true;
+  if (opts.maxPrice) provider.max_price = opts.maxPrice;
   if (Object.keys(provider).length > 0) body.provider = provider;
 
   // Redact every candidate key, not only the one sent: callers pass the
@@ -320,6 +374,8 @@ class StreamRetry extends Error {}
  * @param {number} [opts.maxTokens]
  * @param {string} [opts.reasoningEffort] gate on the model's `supported_parameters` including "reasoning"
  * @param {string} [opts.providerSort]
+ * @param {boolean} [opts.zdr] see chatCompletion
+ * @param {{prompt: number, completion: number}} [opts.maxPrice] see chatCompletion
  * @param {string} [opts.appTitle] X-Title attribution header (default: ai-council-review)
  * @param {(string|undefined)[]} [opts.redactAlso]
  * @param {(delta: string) => void} opts.onText
@@ -338,7 +394,12 @@ export async function chatCompletionStream(opts) {
   };
   if (temperature !== undefined) body.temperature = temperature;
   if (reasoningEffort) body.reasoning = { effort: reasoningEffort };
-  if (providerSort) body.provider = { sort: providerSort };
+  /** @type {Record<string, unknown>} */
+  const provider = {};
+  if (providerSort) provider.sort = providerSort;
+  if (opts.zdr) provider.zdr = true;
+  if (opts.maxPrice) provider.max_price = opts.maxPrice;
+  if (Object.keys(provider).length > 0) body.provider = provider;
 
   const secrets = [apiKey, ...(opts.redactAlso ?? [])];
   /** @param {string} text @returns {string} */

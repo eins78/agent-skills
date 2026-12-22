@@ -140,7 +140,9 @@ export function worstCaseRequestUsd({ model, inputTokens, catalog, maxOutputToke
   const info = catalog.get(model);
   if (!info) return 0;
   const out = worstCaseOutputTokens({ model, catalog, maxOutputTokens, reasoningOverrunFactor });
-  return inputTokens * info.promptPrice + out * info.completionPrice;
+  // The cap prices the dearest endpoint the request may reach when the caller
+  // knows it (the ZDR list); otherwise the catalog price, which is the cheapest.
+  return inputTokens * (info.worstPromptPrice ?? info.promptPrice) + out * (info.worstCompletionPrice ?? info.completionPrice);
 }
 
 /**

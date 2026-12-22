@@ -9,7 +9,7 @@
  *                      [--rubric code|plan|doc] [--preset NAME | --models a,b,c]
  *                      [--dry-run] [--yes] [--budget USD] [--timeout SECS]
  *                      [--out DIR] [--context "..."] [--plan PATH]
- *                      [--no-context] [--personas]
+ *                      [--no-context] [--personas] [--zdr | --no-zdr]
  *   council.mjs models [--preset NAME | --models a,b,c] [--verify slug,...]
  *   council.mjs outcomes record --run RUN_DIR --json '{"member-A": {"verified": 2, "refuted": 1, "uncertain": 0}, ...}'
  *   council.mjs outcomes show
@@ -28,8 +28,13 @@
  *      dispatch, never logged) or OPENROUTER_API_KEY as a fallback,
  *      OPENROUTER_BASE_URL, COUNCIL_TIMEOUT_MS, AI_COUNCIL_MODELS,
  *      AI_COUNCIL_PRESET, AI_COUNCIL_BUDGET_USD, AI_COUNCIL_QUORUM,
- *      AI_COUNCIL_REASONING_EFFORT, AI_COUNCIL_PROVIDER_SORT,
+ *      AI_COUNCIL_REASONING_EFFORT, AI_COUNCIL_PROVIDER_SORT, AI_COUNCIL_ZDR,
  *      XDG_STATE_HOME, REVIEW_BASE_BRANCH.
+ *
+ * ZDR mode is on by default: every seat must have a strict-ZDR endpoint on
+ * OpenRouter's public list (checked before any request), requests carry
+ * provider.zdr and a max_price, and cost is priced from those endpoints.
+ * `--no-zdr` (or the `retention-ok` preset) turns it off.
  *
  * The API key is read from the environment ONLY — never a flag (argv leaks
  * via `ps` and shell history). All error output passes through redact().
@@ -42,7 +47,8 @@ import { join, basename } from "node:path";
 import process from "node:process";
 
 import { resolveConfig, gitToplevel } from "./lib/config.mjs";
-import { getModelsCatalog, validateSlugs, chatCompletion, redact, CompletionError } from "./lib/openrouter.mjs";
+import { getModelsCatalog, getZdrEndpoints, validateSlugs, chatCompletion, redact, CompletionError } from "./lib/openrouter.mjs";
+import { strictEndpoints, zdrPreflight, applyZdrPrices, maxPriceFor, contextWarnings, servedRecord } from "./lib/zdr.mjs";
 import { estimateCost, budgetGate, estimateTokens, createRetryAllowance, worstCaseRequestUsd, assumedOutputTokens } from "./lib/budget.mjs";
 import { gatherInput, fitPayload, UsageError } from "./lib/input.mjs";
 import { buildMessages, loadRubric, assembleUserPayload } from "./lib/prompts.mjs";
@@ -189,6 +195,8 @@ async function main() {
       "max-output-tokens": { type: "string" },
       "reasoning-effort": { type: "string" },
       "provider-sort": { type: "string" },
+      zdr: { type: "boolean" },
+      "no-zdr": { type: "boolean" },
     },
   });
 
@@ -259,6 +267,41 @@ async function main() {
     process.exit(EXIT.USAGE);
   }
 
+  // ZDR mode: the public list says which endpoints a ZDR-only account may use.
+  // `review` fails closed — without the list nothing can be promised, so
+  // nothing is sent. `models` is informational and only shows a "?" instead.
+  /** @type {Map<string, import("./lib/openrouter.mjs").ZdrEndpoint[]>|undefined} */
+  let zdrMap;
+  if (config.zdr) {
+    try {
+      zdrMap = await getZdrEndpoints({ baseUrl: config.baseUrl });
+    } catch (err) {
+      const why = redactKeys(/** @type {Error} */ (err).message, env);
+      if (command === "models") {
+        console.error(`Warning: ${why}. The strict ZDR column shows "?".`);
+      } else {
+        throw new UsageError(
+          `Could not read OpenRouter's ZDR endpoint list (${why}). ZDR mode is on, so no seat can be checked and nothing was sent. ` +
+            `Retry, or re-run with --no-zdr only if this account allows data retention.`,
+        );
+      }
+    }
+  }
+  if (command === "review" && zdrMap) {
+    const pre = zdrPreflight({ models: config.models, zdrMap });
+    if (!pre.pass) {
+      throw new UsageError(
+        `ZDR mode is on, and these council seats have no strict zero-data-retention endpoint on OpenRouter. Nothing was sent.\n` +
+          [
+            ...pre.safetyRetentionOnly.map((m) => `  - ${m}: only Safety Retention endpoints (a ZDR-only account may not use them)`),
+            ...pre.notListed.map((m) => `  - ${m}: not on the ZDR endpoint list`),
+          ].join("\n") +
+          `\nUse a strict-ZDR preset (default, code, prose, budget, crowd, max) or other seats; use --preset retention-ok on an account that ` +
+          `allows Safety Retention; or re-run with --no-zdr if data retention is acceptable for this review.`,
+      );
+    }
+  }
+
   if (command === "models") {
     const rows = roster.map((m) => {
       const info = catalog.get(m);
@@ -268,6 +311,7 @@ async function main() {
         "in $/M": info ? (info.promptPrice * 1e6).toFixed(2) : "?",
         "out $/M": info ? (info.completionPrice * 1e6).toFixed(2) : "?",
         structured: info?.supportedParameters.includes("response_format") ? "yes" : "no",
+        ...(config.zdr ? { "strict ZDR": zdrMap ? String(strictEndpoints(zdrMap, m).length) : "?" } : {}),
       };
     });
     console.log(verifying ? "Verifying slugs (--verify list, not a preset):" : `Preset: ${config.preset}`);
@@ -321,16 +365,25 @@ async function main() {
     assumedOutputTokens({ model: m, catalog, table: outputTable }),
   );
 
+  // In ZDR mode the request can only reach strict endpoints, so the estimate
+  // and the hard cap are priced from those (median and dearest), not from the
+  // catalog's cheapest endpoint. Everything else about a model is unchanged.
+  const priceCatalog = zdrMap ? applyZdrPrices({ catalog, zdrMap, models: config.models }) : catalog;
+
   const estimate = estimateCost({
     payload,
     models: config.models,
-    catalog,
+    catalog: priceCatalog,
     outputTokensPerModel: outputTable.nonReasoningDefault,
     maxOutputTokens: config.maxOutputTokens,
     outputTokensByModel: Object.fromEntries(
       config.models.map((m, i) => [m, assumedByModel[i].tokens]),
     ),
   });
+
+  if (zdrMap) {
+    for (const w of contextWarnings({ models: config.models, zdrMap, inputTokens: estimate.inputTokens })) console.error(`Warning: ${w}`);
+  }
 
   const estimateTable = config.models.map((m, i) => ({
     model: m,
@@ -466,9 +519,13 @@ async function main() {
         // provider.sort is a routing hint, not a model capability — safe to
         // send to every member regardless of supported_parameters.
         providerSort: config.providerSort,
+        // ZDR mode: only ZDR endpoints, and none dearer than the one the
+        // budget gate priced (so the cap holds even if the list changes).
+        zdr: config.zdr,
+        maxPrice: zdrMap ? maxPriceFor(model, zdrMap) : undefined,
         mayRetryEmpty: () =>
           retryAllowance.reserve(
-            worstCaseRequestUsd({ model, inputTokens: estimate.inputTokens, catalog, maxOutputTokens: config.maxOutputTokens }),
+            worstCaseRequestUsd({ model, inputTokens: estimate.inputTokens, catalog: priceCatalog, maxOutputTokens: config.maxOutputTokens }),
           ),
       });
       // The provider response echoes the model slug — scrub identity fields
@@ -597,6 +654,29 @@ async function main() {
     writeFileSync(join(runDir, "clusters.json"), JSON.stringify(clusterFindings(parsed), null, 2), { mode: 0o600 });
   }
   writeFileSync(join(runDir, "costs.json"), JSON.stringify(costsByModel, null, 2), { mode: 0o600 });
+
+  // Which provider served each seat — for every member, not only failures
+  // (the one record a ZDR audit can use). Model-keyed with no label, like
+  // costs.json: a label next to a provider would de-anonymize the member.
+  /** @type {Record<string, ReturnType<typeof servedRecord>>} */
+  const providersByModel = {};
+  results.forEach((result, i) => {
+    const model = config.models[i];
+    const attempts = result.status === "rejected"
+      ? (result.reason instanceof CompletionError ? result.reason.attempts : [])
+      : result.value.attempts;
+    providersByModel[model] = servedRecord({ model, attempts, zdrMap });
+  });
+  writeFileSync(join(runDir, "providers.json"), JSON.stringify(providersByModel, null, 2), { mode: 0o600 });
+  if (config.zdr) {
+    for (const [model, rec] of Object.entries(providersByModel)) {
+      if (rec.zdrStrict === false) {
+        console.error(
+          `ZDR: ${model} was served by ${rec.providers.join(", ")}, which is not a strict-ZDR endpoint for it. See providers.json in the run directory.`,
+        );
+      }
+    }
+  }
   writeFileSync(join(runDir, "manifest.json"), JSON.stringify(manifest, null, 2), { mode: 0o600 });
 
   console.log(

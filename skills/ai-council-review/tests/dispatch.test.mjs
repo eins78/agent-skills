@@ -39,8 +39,27 @@ const REVIEW_JSON = JSON.stringify({
 });
 
 /**
- * @typedef {(model: string, hitCount: number) => {status?: number, body?: string, content?: string, cost?: number, delayMs?: number, rawBody?: string, finishReason?: string, usage?: Record<string, unknown>}} Behavior
+ * @typedef {(model: string, hitCount: number) => {status?: number, body?: string, content?: string, cost?: number, delayMs?: number, rawBody?: string, finishReason?: string, usage?: Record<string, unknown>, provider?: string}} Behavior
  */
+
+/**
+ * One endpoint of the mock ZDR list (`GET /endpoints/zdr`): strict ZDR unless
+ * `safety_retention: true` is passed.
+ * @param {string} model
+ * @param {string} provider
+ * @param {Record<string, unknown>} [more]
+ */
+const zdrEp = (model, provider, more = {}) => ({
+  model_id: model,
+  provider_name: provider,
+  tag: provider.toLowerCase(),
+  context_length: 100000,
+  pricing: model === "mock/free" ? { prompt: "0", completion: "0" } : { prompt: "0.000001", completion: "0.000002" },
+  safety_retention: false,
+  ...more,
+});
+/** Every mock model has one strict endpoint, served by "MockCloud" (what the mock completion reports). */
+const defaultZdr = () => [...MOCK_MODELS, "mock/free", "mock/nolimit"].map((id) => zdrEp(id, "MockCloud"));
 
 /** @type {ReturnType<typeof createServer>} */
 let server;
@@ -51,6 +70,10 @@ let behavior = () => ({});
 /** @type {Map<string, number>} */
 let completionHits = new Map();
 let modelsHits = 0;
+let zdrHits = 0;
+/** What the mock ZDR list returns; a test that changes it restores `defaultZdr` itself. */
+let zdrEndpoints = defaultZdr;
+let zdrStatus = 200;
 /** @type {((raw: string) => void) | undefined} */
 let captureBody;
 /** @type {((auth: string) => void) | undefined} */
@@ -58,6 +81,16 @@ let captureAuth;
 
 before(async () => {
   server = createServer((req, res) => {
+    if (req.method === "GET" && req.url === "/endpoints/zdr") {
+      zdrHits++;
+      if (zdrStatus !== 200) {
+        res.writeHead(zdrStatus).end();
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: zdrEndpoints() }));
+      return;
+    }
     if (req.method === "GET" && req.url === "/models") {
       modelsHits++;
       res.writeHead(200, { "content-type": "application/json" });
@@ -121,7 +154,7 @@ before(async () => {
             JSON.stringify({
               id: "gen-mock",
               model,
-              provider: "MockCloud",
+              provider: b.provider ?? "MockCloud",
               choices: [{ message: { role: "assistant", content: b.content ?? REVIEW_JSON }, finish_reason: b.finishReason ?? "stop" }],
               usage: { prompt_tokens: 100, completion_tokens: 50, cost: b.cost ?? 0.01, ...b.usage },
             }),
@@ -152,6 +185,7 @@ after(() => server.close());
 function runCli(args, envOverrides = {}, cwd) {
   const home = mkdtempSync(join(tmpdir(), "council-test-"));
   modelsHits = 0;
+  zdrHits = 0;
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [CLI, ...args], {
       cwd: cwd ?? home,
@@ -978,4 +1012,226 @@ test("duplicate model slugs in the roster are rejected as a usage error", async 
   assert.equal(completionHits.size, 0);
   assert.match(r.output, /Duplicate model slug/);
   r.cleanup();
+});
+
+// ---- ZDR mode (default on): preflight gate, provider.zdr, strict-endpoint pricing, served-provider record ----
+
+/**
+ * Run `fn` with the mock ZDR list replaced, and put the defaults back after.
+ * @param {() => {model_id: string}[]} endpoints
+ * @param {() => Promise<void>} fn
+ * @param {number} [status]
+ */
+async function withZdr(endpoints, fn, status = 200) {
+  zdrEndpoints = /** @type {any} */ (endpoints);
+  zdrStatus = status;
+  try {
+    await fn();
+  } finally {
+    zdrEndpoints = defaultZdr;
+    zdrStatus = 200;
+  }
+}
+
+test("zdr: every request carries provider.zdr:true and a max_price equal to the dearest strict endpoint", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  behavior = () => ({});
+  completionHits = new Map();
+  captureBody = (raw) => sent.push(JSON.parse(raw));
+  try {
+    await withZdr(
+      () => [...defaultZdr(), zdrEp("mock/alpha", "PricyCloud", { pricing: { prompt: "0.000003", completion: "0.000006" } })],
+      async () => {
+        const r = await runCli(REVIEW_ARGS);
+        assert.equal(r.status, 0, r.output);
+        assert.equal(sent.length, 4);
+        for (const body of sent) {
+          assert.equal(body.provider.zdr, true, `${body.model} must carry provider.zdr`);
+          const want = body.model === "mock/alpha" ? { prompt: 3, completion: 6 } : { prompt: 1, completion: 2 };
+          assert.deepEqual(body.provider.max_price, want, `${body.model} max_price`);
+          assert.equal(body.provider.sort, "throughput", "the existing routing hint is kept");
+        }
+        const meta = JSON.parse(readFileSync(join(String(r.runDir), "request-meta.json"), "utf8"));
+        assert.equal(meta.config.zdr, true, "the resolved ZDR mode is part of the run record");
+        r.cleanup();
+      },
+    );
+  } finally {
+    captureBody = undefined;
+  }
+});
+
+test("zdr: a seat with no strict endpoint exits 1 before any completion request, naming the seat and the reason", async () => {
+  behavior = () => ({});
+  completionHits = new Map();
+  await withZdr(
+    () => defaultZdr().filter((e) => e.model_id !== "mock/delta").map((e) => (e.model_id === "mock/gamma" ? { ...e, safety_retention: true } : e)),
+    async () => {
+      const r = await runCli(REVIEW_ARGS);
+      assert.equal(r.status, 1, r.output);
+      assert.equal(completionHits.size, 0, "not one completion request may be sent");
+      assert.match(r.output, /mock\/gamma[^\n]*Safety Retention/, "the Safety-Retention-only seat is named with its reason");
+      assert.match(r.output, /mock\/delta[^\n]*not on the ZDR endpoint list/, "the unlisted seat is named with its reason");
+      assert.match(r.output, /retention-ok/, "the message points at the non-ZDR preset");
+      assert.match(r.output, /--no-zdr/, "and at the explicit way out");
+      assert.ok(!r.output.includes(TEST_KEY));
+      r.cleanup();
+    },
+  );
+});
+
+test("zdr: the preflight also stops --dry-run, which needs no key", async () => {
+  behavior = () => ({});
+  completionHits = new Map();
+  await withZdr(
+    () => defaultZdr().filter((e) => e.model_id !== "mock/alpha"),
+    async () => {
+      const r = await runCli([...REVIEW_ARGS, "--dry-run"], { AI_COUNCIL_OPENROUTER_API_KEY: "", OPENROUTER_API_KEY: "" });
+      assert.equal(r.status, 1, r.output);
+      assert.match(r.output, /mock\/alpha/);
+      r.cleanup();
+    },
+  );
+});
+
+test("zdr: --no-zdr sends no zdr field, skips the ZDR list, and lets a seat without a strict endpoint run", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  behavior = () => ({});
+  completionHits = new Map();
+  captureBody = (raw) => sent.push(JSON.parse(raw));
+  try {
+    await withZdr(
+      () => defaultZdr().map((e) => (e.model_id === "mock/gamma" ? { ...e, safety_retention: true } : e)),
+      async () => {
+        const r = await runCli([...REVIEW_ARGS, "--no-zdr"]);
+        assert.equal(r.status, 0, r.output);
+        assert.equal(zdrHits, 0, "the ZDR list is not fetched when ZDR mode is off");
+        assert.equal(sent.length, 4);
+        for (const body of sent) {
+          assert.ok(!("zdr" in body.provider) && !("max_price" in body.provider), "no ZDR field on the wire");
+        }
+        assert.ok(!existsSync(join(String(r.runDir), "providers.json")) || !readFileSync(join(String(r.runDir), "providers.json"), "utf8").includes('"zdrStrict": true'), "nothing is claimed about ZDR");
+        r.cleanup();
+      },
+    );
+  } finally {
+    captureBody = undefined;
+  }
+});
+
+test("zdr: a preset whose policy turns ZDR off (user config) runs without the list", async () => {
+  behavior = () => ({});
+  completionHits = new Map();
+  const cfgHome = mkdtempSync(join(tmpdir(), "council-policy-"));
+  mkdirSync(join(cfgHome, "ai-council-review"), { recursive: true });
+  writeFileSync(
+    join(cfgHome, "ai-council-review", "config.json"),
+    JSON.stringify({ presets: { "mock-open": MOCK_MODELS }, presetPolicy: { "mock-open": { zdr: false } } }),
+  );
+  await withZdr(
+    () => defaultZdr().map((e) => (e.model_id === "mock/gamma" ? { ...e, safety_retention: true } : e)),
+    async () => {
+      const r = await runCli(["review", "--input-file", DIFF, "--no-context", "--preset", "mock-open"], { XDG_CONFIG_HOME: cfgHome });
+      assert.equal(r.status, 0, r.output);
+      assert.equal(zdrHits, 0);
+      r.cleanup();
+    },
+  );
+  rmSync(cfgHome, { recursive: true, force: true });
+});
+
+test("zdr: when the ZDR list cannot be read the run fails closed, before any request", async () => {
+  behavior = () => ({});
+  completionHits = new Map();
+  await withZdr(defaultZdr, async () => {
+    const r = await runCli(REVIEW_ARGS);
+    assert.equal(r.status, 1, r.output);
+    assert.equal(completionHits.size, 0);
+    assert.match(r.output, /ZDR endpoint list/);
+    assert.match(r.output, /--no-zdr/);
+    r.cleanup();
+  }, 503);
+});
+
+test("zdr: the hard cap prices the dearest strict endpoint, not the catalog's cheapest", async () => {
+  behavior = () => ({});
+  completionHits = new Map();
+  // the catalog prices mock/alpha at 0.000002 per output token; one strict endpoint charges 0.0002 (100x)
+  await withZdr(
+    () => [...defaultZdr(), zdrEp("mock/alpha", "PricyCloud", { pricing: { prompt: "0.0001", completion: "0.0002" } })],
+    async () => {
+      const blocked = await runCli([...REVIEW_ARGS, "--budget", "0.5"]);
+      assert.equal(blocked.status, 3, blocked.output);
+      assert.equal(completionHits.size, 0, "nothing is sent when the worst case on a strict endpoint exceeds the cap");
+      assert.match(blocked.output, /hard budget cap/);
+      blocked.cleanup();
+      // the same roster and cap pass when ZDR mode is off, because the catalog price is low
+      const open = await runCli([...REVIEW_ARGS, "--budget", "0.5", "--no-zdr"]);
+      assert.equal(open.status, 0, open.output);
+      open.cleanup();
+    },
+  );
+});
+
+test("zdr: a seat whose smallest strict endpoint is too small for the payload gets a warning, not a refusal", async () => {
+  behavior = () => ({});
+  completionHits = new Map();
+  await withZdr(
+    () => [...defaultZdr(), zdrEp("mock/beta", "TinyCloud", { context_length: 50 })],
+    async () => {
+      const r = await runCli(REVIEW_ARGS);
+      assert.equal(r.status, 0, r.output);
+      assert.match(r.stderr, /mock\/beta[^\n]*smallest ZDR endpoint \(TinyCloud\)/);
+      r.cleanup();
+    },
+  );
+});
+
+test("zdr: providers.json records the serving provider of every member, model-keyed, and carries no label", async () => {
+  behavior = (model) => (model === "mock/delta" ? { status: 404, body: JSON.stringify({ error: { message: "No endpoints" } }) } : {});
+  completionHits = new Map();
+  const r = await runCli(REVIEW_ARGS);
+  assert.equal(r.status, 0, r.output);
+  const runDir = String(r.runDir);
+  const text = readFileSync(join(runDir, "providers.json"), "utf8");
+  const providers = JSON.parse(text);
+  assert.deepEqual(Object.keys(providers).sort(), [...MOCK_MODELS].sort(), "one entry per model, delivered or failed");
+  assert.deepEqual(providers["mock/alpha"].providers, ["MockCloud"]);
+  assert.equal(providers["mock/alpha"].zdrStrict, true);
+  assert.deepEqual(providers["mock/alpha"].generationIds, ["gen-mock"]);
+  assert.equal(providers["mock/alpha"].finishReason, "stop");
+  assert.deepEqual(providers["mock/delta"].providers, [], "a request that got no response has no provider");
+  assert.equal(providers["mock/delta"].zdrStrict, null);
+  assert.ok(!/member-[A-Z0-9]/.test(text), "a label next to a provider would de-anonymize the member");
+  r.cleanup();
+});
+
+test("zdr: a member served by a provider that is not a strict endpoint of its model is flagged, the run still completes", async () => {
+  behavior = (model) => (model === "mock/alpha" ? { provider: "EvilCloud" } : {});
+  completionHits = new Map();
+  const r = await runCli(REVIEW_ARGS);
+  assert.equal(r.status, 0, r.output);
+  assert.match(r.stderr, /mock\/alpha[^\n]*EvilCloud[^\n]*not a strict-ZDR endpoint/);
+  const providers = JSON.parse(readFileSync(join(String(r.runDir), "providers.json"), "utf8"));
+  assert.equal(providers["mock/alpha"].zdrStrict, false);
+  assert.equal(providers["mock/beta"].zdrStrict, true);
+  r.cleanup();
+});
+
+test("zdr: `models` shows how many strict ZDR endpoints each seat has and still exits 0 for a seat without one", async () => {
+  behavior = () => ({});
+  await withZdr(
+    () => defaultZdr().map((e) => (e.model_id === "mock/gamma" ? { ...e, safety_retention: true } : e)),
+    async () => {
+      const r = await runCli(["models", "--models", "mock/alpha,mock/gamma"]);
+      assert.equal(r.status, 0, r.output);
+      assert.match(r.stdout, /strict ZDR/);
+      const rows = r.stdout.split("\n");
+      assert.match(rows.find((/** @type {string} */ l) => l.includes("mock/alpha")) ?? "", /'1'/);
+      assert.match(rows.find((/** @type {string} */ l) => l.includes("mock/gamma")) ?? "", /'0'/);
+      r.cleanup();
+    },
+  );
 });
