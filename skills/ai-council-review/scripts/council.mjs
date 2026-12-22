@@ -48,7 +48,7 @@ import process from "node:process";
 
 import { resolveConfig, gitToplevel } from "./lib/config.mjs";
 import { getModelsCatalog, getZdrEndpoints, validateSlugs, chatCompletion, redact, CompletionError } from "./lib/openrouter.mjs";
-import { strictEndpoints, zdrPreflight, applyZdrPrices, maxPriceFor, contextWarnings, servedRecord } from "./lib/zdr.mjs";
+import { strictEndpoints, allowedTags, zdrPreflight, applyZdrPrices, maxPriceFor, contextWarnings, servedRecord } from "./lib/zdr.mjs";
 import { estimateCost, budgetGate, estimateTokens, createRetryAllowance, worstCaseRequestUsd, assumedOutputTokens } from "./lib/budget.mjs";
 import { gatherInput, fitPayload, UsageError } from "./lib/input.mjs";
 import { buildMessages, loadRubric, assembleUserPayload } from "./lib/prompts.mjs";
@@ -265,6 +265,13 @@ async function main() {
     }
     console.error("Fix the roster (--models / preset config) — the OpenRouter catalog changed.");
     process.exit(EXIT.USAGE);
+  }
+
+  // Leaving ZDR mode is never silent: say so, and say where the setting came from.
+  if (command === "review" && !config.zdr) {
+    console.error(
+      `council: ZDR mode is OFF (${config.zdrSource}). This review may reach providers that retain data; no seat was checked against the ZDR list.`,
+    );
   }
 
   // ZDR mode: the public list says which endpoints a ZDR-only account may use.
@@ -523,6 +530,10 @@ async function main() {
         // budget gate priced (so the cap holds even if the list changes).
         zdr: config.zdr,
         maxPrice: zdrMap ? maxPriceFor(model, zdrMap) : undefined,
+        // provider.zdr is an OR with the account setting and still admits a
+        // Safety Retention endpoint on an account that allows them; the
+        // allowlist keeps every account on the strict endpoints.
+        only: zdrMap ? allowedTags(model, zdrMap) : undefined,
         mayRetryEmpty: () =>
           retryAllowance.reserve(
             worstCaseRequestUsd({ model, inputTokens: estimate.inputTokens, catalog: priceCatalog, maxOutputTokens: config.maxOutputTokens }),

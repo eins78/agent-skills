@@ -41,7 +41,7 @@ export function redact(text, apiKey) {
  * @property {number} promptPrice     USD per token
  * @property {number} completionPrice USD per token
  * @property {number} contextLength   tokens this endpoint accepts
- * @property {boolean} strict         true when `safety_retention` is false: usable on a ZDR-only account. A Safety Retention endpoint is on the list too, but such an account may not use it.
+ * @property {boolean} strict         true only when `safety_retention` is explicitly false: usable on a ZDR-only account. A Safety Retention endpoint is on the list too, but such an account may not use it, and a missing or unknown value counts as Safety Retention.
  */
 
 /**
@@ -58,10 +58,14 @@ export async function getZdrEndpoints({ baseUrl }) {
   if (!res.ok) {
     throw new Error(`Failed to fetch the ZDR endpoint list: HTTP ${res.status} ${res.statusText}`);
   }
-  const payload = /** @type {{data: unknown[]}} */ (await res.json());
+  const payload = /** @type {{data?: unknown}} */ (await res.json());
+  // A body that is not a list must not read as "no endpoints at all"; the caller fails closed on the throw.
+  if (!Array.isArray(payload?.data)) {
+    throw new Error("The ZDR endpoint list is malformed (data is not a list)");
+  }
   /** @type {Map<string, ZdrEndpoint[]>} */
   const byModel = new Map();
-  for (const entry of payload.data ?? []) {
+  for (const entry of payload.data) {
     const e = /** @type {any} */ (entry);
     if (!e?.model_id) continue;
     const list = byModel.get(e.model_id) ?? [];
@@ -71,7 +75,9 @@ export async function getZdrEndpoints({ baseUrl }) {
       promptPrice: Number(e.pricing?.prompt ?? 0),
       completionPrice: Number(e.pricing?.completion ?? 0),
       contextLength: Number(e.context_length ?? 0),
-      strict: e.safety_retention !== true,
+      // Fail closed: only an explicit false is strict. A missing, null or odd
+      // value is treated as Safety Retention, so the preflight refuses the seat.
+      strict: e.safety_retention === false,
     });
     byModel.set(e.model_id, list);
   }
@@ -211,6 +217,9 @@ function emptyDetail(json) {
  *   combines with an account or guardrail ZDR setting as an OR; it never loosens one.
  * @param {{prompt: number, completion: number}} [opts.maxPrice] provider.max_price in USD per million
  *   tokens: no endpoint dearer than this is used
+ * @param {string[]} [opts.only] provider.only: an allowlist of endpoint tags. With `zdr` it keeps a
+ *   request on strict-ZDR endpoints even on an account that also allows Safety Retention endpoints
+ *   (provider.zdr alone would admit those there).
  * @param {(string|undefined)[]} [opts.redactAlso] further secrets to redact from every record and
  *   message, e.g. an API key that is set in the environment but not the one being sent
  * @param {() => boolean} [opts.mayRetryEmpty] asked before retrying an empty completion; return
@@ -237,6 +246,7 @@ export async function chatCompletion(opts) {
   if (providerSort) provider.sort = providerSort;
   if (opts.zdr) provider.zdr = true;
   if (opts.maxPrice) provider.max_price = opts.maxPrice;
+  if (opts.only && opts.only.length > 0) provider.only = opts.only;
   if (Object.keys(provider).length > 0) body.provider = provider;
 
   // Redact every candidate key, not only the one sent: callers pass the
@@ -376,6 +386,7 @@ class StreamRetry extends Error {}
  * @param {string} [opts.providerSort]
  * @param {boolean} [opts.zdr] see chatCompletion
  * @param {{prompt: number, completion: number}} [opts.maxPrice] see chatCompletion
+ * @param {string[]} [opts.only] see chatCompletion
  * @param {string} [opts.appTitle] X-Title attribution header (default: ai-council-review)
  * @param {(string|undefined)[]} [opts.redactAlso]
  * @param {(delta: string) => void} opts.onText
@@ -399,6 +410,7 @@ export async function chatCompletionStream(opts) {
   if (providerSort) provider.sort = providerSort;
   if (opts.zdr) provider.zdr = true;
   if (opts.maxPrice) provider.max_price = opts.maxPrice;
+  if (opts.only && opts.only.length > 0) provider.only = opts.only;
   if (Object.keys(provider).length > 0) body.provider = provider;
 
   const secrets = [apiKey, ...(opts.redactAlso ?? [])];

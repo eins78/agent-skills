@@ -37,6 +37,21 @@ export function strictEndpoints(zdrMap, model) {
 }
 
 /**
+ * The endpoint tags a seat's request may be routed to (`provider.only`): its
+ * strict endpoints, each tag once. `provider.zdr` alone is an OR with the
+ * account setting and still admits a Safety Retention endpoint on an account
+ * that allows them; this allowlist is what keeps a normal account on the same
+ * endpoints a ZDR-only account would use.
+ *
+ * @param {string} model
+ * @param {Map<string, ZdrEndpoint[]>} zdrMap
+ * @returns {string[]}
+ */
+export function allowedTags(model, zdrMap) {
+  return [...new Set(strictEndpoints(zdrMap, model).map((e) => e.tag).filter((t) => t !== ""))];
+}
+
+/**
  * Which seats have at least one strict endpoint.
  *
  * @param {object} opts
@@ -159,9 +174,13 @@ export function contextWarnings({ models, zdrMap, inputTokens }) {
  * providers.json, with no member label (the same rule as costs.json: a label
  * next to a provider would de-anonymize the member).
  *
- * `zdrStrict`: true when every response came from a strict endpoint of that
- * model; false when one did not; null when nothing can be said (no response,
- * or no ZDR list to compare with).
+ * `zdrStrict`: true when every response came from a provider that has only
+ * strict endpoints for that model; false when one came from a provider that
+ * has none (or only Safety Retention ones); null when it cannot be told: no
+ * response, no ZDR list, or a provider that has both a strict and a Safety
+ * Retention endpoint for the model (a response names the provider, not the
+ * endpoint). `provider.only` makes the last case unlikely; the record does
+ * not pretend to know.
  *
  * @param {object} opts
  * @param {string} opts.model
@@ -180,8 +199,18 @@ export function servedRecord({ model, attempts, zdrMap }) {
   /** @type {boolean|null} */
   let zdrStrict = null;
   if (zdrMap && providers.length > 0) {
-    const strictNames = new Set(strictEndpoints(zdrMap, model).map((e) => e.provider.toLowerCase()));
-    zdrStrict = providers.every((p) => strictNames.has(String(p).toLowerCase()));
+    const listed = zdrMap.get(model) ?? [];
+    const strictNames = new Set(listed.filter((e) => e.strict).map((e) => e.provider.toLowerCase()));
+    const retainNames = new Set(listed.filter((e) => !e.strict).map((e) => e.provider.toLowerCase()));
+    const verdicts = providers.map((p) => {
+      const name = String(p).toLowerCase();
+      const strict = strictNames.has(name);
+      const retains = retainNames.has(name);
+      if (strict && !retains) return true;
+      if (strict && retains) return null; // cannot tell the endpoint from the provider name
+      return false;
+    });
+    zdrStrict = verdicts.includes(false) ? false : verdicts.includes(null) ? null : true;
   }
   return { providers, serviceTiers, generationIds, finishReason, zdrStrict };
 }

@@ -1041,7 +1041,12 @@ test("zdr: every request carries provider.zdr:true and a max_price equal to the 
   captureBody = (raw) => sent.push(JSON.parse(raw));
   try {
     await withZdr(
-      () => [...defaultZdr(), zdrEp("mock/alpha", "PricyCloud", { pricing: { prompt: "0.000003", completion: "0.000006" } })],
+      () => [
+        ...defaultZdr(),
+        zdrEp("mock/alpha", "PricyCloud", { pricing: { prompt: "0.000003", completion: "0.000006" } }),
+        // a Safety Retention endpoint of mock/beta: on an account that allows it, provider.zdr alone would still admit it
+        zdrEp("mock/beta", "RetainCloud", { safety_retention: true }),
+      ],
       async () => {
         const r = await runCli(REVIEW_ARGS);
         assert.equal(r.status, 0, r.output);
@@ -1051,6 +1056,9 @@ test("zdr: every request carries provider.zdr:true and a max_price equal to the 
           const want = body.model === "mock/alpha" ? { prompt: 3, completion: 6 } : { prompt: 1, completion: 2 };
           assert.deepEqual(body.provider.max_price, want, `${body.model} max_price`);
           assert.equal(body.provider.sort, "throughput", "the existing routing hint is kept");
+          // provider.only is the allowlist: only the strict endpoints' tags, never a Safety Retention endpoint's
+          const wantOnly = body.model === "mock/alpha" ? ["mockcloud", "pricycloud"] : ["mockcloud"];
+          assert.deepEqual(body.provider.only, wantOnly, `${body.model} provider.only`);
         }
         const meta = JSON.parse(readFileSync(join(String(r.runDir), "request-meta.json"), "utf8"));
         assert.equal(meta.config.zdr, true, "the resolved ZDR mode is part of the run record");
@@ -1110,8 +1118,10 @@ test("zdr: --no-zdr sends no zdr field, skips the ZDR list, and lets a seat with
         assert.equal(zdrHits, 0, "the ZDR list is not fetched when ZDR mode is off");
         assert.equal(sent.length, 4);
         for (const body of sent) {
-          assert.ok(!("zdr" in body.provider) && !("max_price" in body.provider), "no ZDR field on the wire");
+          assert.ok(!("zdr" in body.provider) && !("max_price" in body.provider) && !("only" in body.provider), "no ZDR field on the wire");
         }
+        // leaving ZDR mode is never silent: the notice names where the setting came from
+        assert.match(r.stderr, /ZDR mode is OFF \(--no-zdr\)/);
         assert.ok(!existsSync(join(String(r.runDir), "providers.json")) || !readFileSync(join(String(r.runDir), "providers.json"), "utf8").includes('"zdrStrict": true'), "nothing is claimed about ZDR");
         r.cleanup();
       },
