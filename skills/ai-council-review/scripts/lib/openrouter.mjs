@@ -41,7 +41,7 @@ export function redact(text, apiKey) {
  * @property {number} promptPrice     USD per token
  * @property {number} completionPrice USD per token
  * @property {number} contextLength   tokens this endpoint accepts
- * @property {boolean} strict         true only when `safety_retention` is explicitly false: usable on a ZDR-only account. A Safety Retention endpoint is on the list too, but such an account may not use it, and a missing or unknown value counts as Safety Retention.
+ * @property {boolean} strict         true only when `safety_retention` is explicitly false and the endpoint has a tag: usable on a ZDR-only account. A Safety Retention endpoint is on the list too, but such an account may not use it, and a missing or unknown value (or no tag, which cannot be allowlisted) counts as not strict.
  */
 
 /**
@@ -75,9 +75,10 @@ export async function getZdrEndpoints({ baseUrl }) {
       promptPrice: Number(e.pricing?.prompt ?? 0),
       completionPrice: Number(e.pricing?.completion ?? 0),
       contextLength: Number(e.context_length ?? 0),
-      // Fail closed: only an explicit false is strict. A missing, null or odd
-      // value is treated as Safety Retention, so the preflight refuses the seat.
-      strict: e.safety_retention === false,
+      // Fail closed: only an explicit false is strict, and only with a tag the
+      // request can allowlist. A missing, null or odd value is treated as
+      // Safety Retention, so the preflight refuses the seat.
+      strict: e.safety_retention === false && typeof e.tag === "string" && e.tag !== "",
     });
     byModel.set(e.model_id, list);
   }
@@ -193,6 +194,18 @@ function emptyDetail(json) {
 }
 
 /**
+ * An allowlist must never read as "no restriction": an empty one is a caller
+ * bug (a seat that reached the request without a usable tag), so it throws
+ * instead of being left out of the body.
+ * @param {string[]} only
+ * @returns {string[]}
+ */
+function checkedOnly(only) {
+  if (only.length === 0) throw new Error("provider.only is empty: refusing to send a request without its allowlist");
+  return only;
+}
+
+/**
  * One chat completion with per-request timeout and a single retry on 429/5xx,
  * on network errors, and on an empty completion (a 200 with no content, which
  * some providers return intermittently). 400/401/404 fail fast: they are
@@ -246,7 +259,7 @@ export async function chatCompletion(opts) {
   if (providerSort) provider.sort = providerSort;
   if (opts.zdr) provider.zdr = true;
   if (opts.maxPrice) provider.max_price = opts.maxPrice;
-  if (opts.only && opts.only.length > 0) provider.only = opts.only;
+  if (opts.only !== undefined) provider.only = checkedOnly(opts.only);
   if (Object.keys(provider).length > 0) body.provider = provider;
 
   // Redact every candidate key, not only the one sent: callers pass the
@@ -410,7 +423,7 @@ export async function chatCompletionStream(opts) {
   if (providerSort) provider.sort = providerSort;
   if (opts.zdr) provider.zdr = true;
   if (opts.maxPrice) provider.max_price = opts.maxPrice;
-  if (opts.only && opts.only.length > 0) provider.only = opts.only;
+  if (opts.only !== undefined) provider.only = checkedOnly(opts.only);
   if (Object.keys(provider).length > 0) body.provider = provider;
 
   const secrets = [apiKey, ...(opts.redactAlso ?? [])];

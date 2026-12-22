@@ -91,9 +91,10 @@ function parseBool(v, what) {
  *
  * The repo file `.ai-council.json` is part of the material under review, so it
  * may tighten ZDR (`zdr: true`) but never loosen it: its `zdr: false`, its
- * `presetPolicy`, and the policy of a preset whose roster it redefines are all
+ * `presetPolicy`, the policy of a preset whose roster it redefines, and the
+ * policy of a preset that the repo file itself selected (`preset`) are all
  * ignored. Turning ZDR off takes a flag, the environment, the user's own
- * config, or a bundled/user preset policy.
+ * config, or the policy of a preset the person running the council chose.
  *
  * @param {object} o
  * @param {Record<string, string|boolean|undefined>} o.flags
@@ -105,6 +106,9 @@ function parseBool(v, what) {
  * @returns {{zdr: boolean, source: string}}
  */
 function resolveZdr({ flags, env, repoConfig, userConfig, presetsFile, preset }) {
+  // Which layer chose the preset: when it was the repo file, no policy may loosen anything.
+  const presetFromRepo =
+    preset !== "custom" && flags.preset === undefined && env.AI_COUNCIL_PRESET === undefined && repoConfig.preset !== undefined;
   if (flags.zdr && flags["no-zdr"]) throw new UsageError("--zdr and --no-zdr contradict each other.");
   if (flags["no-zdr"]) return { zdr: false, source: "--no-zdr" };
   if (flags.zdr) return { zdr: true, source: "--zdr" };
@@ -117,7 +121,7 @@ function resolveZdr({ flags, env, repoConfig, userConfig, presetsFile, preset })
     .../** @type {Record<string, {zdr?: unknown}>} */ (userConfig.presetPolicy ?? {}),
   };
   const repoRedefinesRoster = /** @type {Record<string, unknown>} */ (repoConfig.presets ?? {})[preset] !== undefined;
-  if (preset !== "custom" && !repoRedefinesRoster && policy[preset]?.zdr !== undefined) {
+  if (preset !== "custom" && !presetFromRepo && !repoRedefinesRoster && policy[preset]?.zdr !== undefined) {
     return { zdr: parseBool(policy[preset].zdr, `presetPolicy.${preset}.zdr`), source: `preset ${preset}` };
   }
   return { zdr: presetsFile.zdr === undefined ? true : parseBool(presetsFile.zdr, "zdr in presets.json"), source: "default" };

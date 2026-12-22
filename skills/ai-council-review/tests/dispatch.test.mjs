@@ -1230,6 +1230,53 @@ test("zdr: a member served by a provider that is not a strict endpoint of its mo
   r.cleanup();
 });
 
+test("zdr: a seat whose only strict tag is the base of a Safety Retention tag is refused before any request", async () => {
+  behavior = () => ({});
+  completionHits = new Map();
+  await withZdr(
+    () => [
+      ...defaultZdr().filter((e) => e.model_id !== "mock/alpha"),
+      zdrEp("mock/alpha", "MockCloud", { tag: "mockcloud" }),
+      zdrEp("mock/alpha", "MockCloud", { tag: "mockcloud/retain", safety_retention: true }),
+    ],
+    async () => {
+      const r = await runCli(REVIEW_ARGS);
+      assert.equal(r.status, 1, r.output);
+      assert.equal(completionHits.size, 0);
+      assert.match(r.output, /mock\/alpha[^\n]*cannot be told apart/);
+      r.cleanup();
+    },
+  );
+});
+
+test("zdr: a provider that has a strict and a Safety Retention endpoint for the model is allowed by tag, and flagged as unconfirmed", async () => {
+  /** @type {any[]} */
+  const sent = [];
+  behavior = () => ({});
+  completionHits = new Map();
+  captureBody = (raw) => sent.push(JSON.parse(raw));
+  try {
+    await withZdr(
+      () => [
+        ...defaultZdr().filter((e) => e.model_id !== "mock/alpha"),
+        zdrEp("mock/alpha", "MockCloud", { tag: "mockcloud-eu" }),
+        zdrEp("mock/alpha", "MockCloud", { tag: "mockcloud-us", safety_retention: true }),
+      ],
+      async () => {
+        const r = await runCli(REVIEW_ARGS);
+        assert.equal(r.status, 0, r.output);
+        assert.deepEqual(sent.find((b) => b.model === "mock/alpha")?.provider.only, ["mockcloud-eu"], "only the strict tag is allowed");
+        assert.match(r.stderr, /could not confirm which endpoint served mock\/alpha/);
+        const providers = JSON.parse(readFileSync(join(String(r.runDir), "providers.json"), "utf8"));
+        assert.equal(providers["mock/alpha"].zdrStrict, null);
+        r.cleanup();
+      },
+    );
+  } finally {
+    captureBody = undefined;
+  }
+});
+
 test("zdr: `models` shows how many strict ZDR endpoints each seat has and still exits 0 for a seat without one", async () => {
   behavior = () => ({});
   await withZdr(

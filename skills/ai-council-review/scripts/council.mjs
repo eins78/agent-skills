@@ -302,6 +302,9 @@ async function main() {
           [
             ...pre.safetyRetentionOnly.map((m) => `  - ${m}: only Safety Retention endpoints (a ZDR-only account may not use them)`),
             ...pre.notListed.map((m) => `  - ${m}: not on the ZDR endpoint list`),
+            ...pre.ambiguous.map(
+              (m) => `  - ${m}: its strict endpoints cannot be told apart from Safety Retention endpoints of the same provider, so a request cannot be limited to them`,
+            ),
           ].join("\n") +
           `\nUse a strict-ZDR preset (default, code, prose, budget, crowd, max) or other seats; use --preset retention-ok on an account that ` +
           `allows Safety Retention; or re-run with --no-zdr if data retention is acceptable for this review.`,
@@ -684,6 +687,11 @@ async function main() {
       if (rec.zdrStrict === false) {
         console.error(
           `ZDR: ${model} was served by ${rec.providers.join(", ")}, which is not a strict-ZDR endpoint for it. See providers.json in the run directory.`,
+        );
+      } else if (rec.zdrStrict === null && rec.providers.length > 0) {
+        console.error(
+          `ZDR: could not confirm which endpoint served ${model} (${rec.providers.join(", ")}): that provider also has a Safety Retention endpoint for it. ` +
+            `The request was limited to the strict endpoints' tags. See providers.json in the run directory.`,
         );
       }
     }

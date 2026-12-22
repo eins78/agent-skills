@@ -43,21 +43,32 @@ export function strictEndpoints(zdrMap, model) {
  * that allows them; this allowlist is what keeps a normal account on the same
  * endpoints a ZDR-only account would use.
  *
+ * A tag is dropped when it is ambiguous: when it equals a Safety Retention
+ * tag of the same model, or is the base of one (`openai` next to
+ * `openai/fast`). A bare provider slug may match all of that provider's
+ * variants, including the Safety Retention one, so it cannot be trusted as a
+ * strict-only allowlist entry. A seat left with no unambiguous tag is refused
+ * by `zdrPreflight`.
+ *
  * @param {string} model
  * @param {Map<string, ZdrEndpoint[]>} zdrMap
  * @returns {string[]}
  */
 export function allowedTags(model, zdrMap) {
-  return [...new Set(strictEndpoints(zdrMap, model).map((e) => e.tag).filter((t) => t !== ""))];
+  const retainTags = (zdrMap.get(model) ?? []).filter((e) => !e.strict).map((e) => e.tag);
+  const ambiguous = (/** @type {string} */ tag) => retainTags.some((r) => r === tag || r.startsWith(`${tag}/`));
+  return [...new Set(strictEndpoints(zdrMap, model).map((e) => e.tag).filter((t) => t !== "" && !ambiguous(t)))];
 }
 
 /**
- * Which seats have at least one strict endpoint.
+ * Which seats can run in ZDR mode: at least one strict endpoint, and at least
+ * one tag the request can allowlist without also matching a Safety Retention
+ * endpoint (see `allowedTags`).
  *
  * @param {object} opts
  * @param {string[]} opts.models
  * @param {Map<string, ZdrEndpoint[]>} opts.zdrMap
- * @returns {{pass: boolean, ok: string[], safetyRetentionOnly: string[], notListed: string[]}}
+ * @returns {{pass: boolean, ok: string[], safetyRetentionOnly: string[], notListed: string[], ambiguous: string[]}}
  */
 export function zdrPreflight({ models, zdrMap }) {
   /** @type {string[]} */
@@ -66,12 +77,16 @@ export function zdrPreflight({ models, zdrMap }) {
   const safetyRetentionOnly = [];
   /** @type {string[]} */
   const notListed = [];
+  /** @type {string[]} */
+  const ambiguous = [];
   for (const model of models) {
-    if (strictEndpoints(zdrMap, model).length > 0) ok.push(model);
-    else if ((zdrMap.get(model) ?? []).length > 0) safetyRetentionOnly.push(model);
+    if (strictEndpoints(zdrMap, model).length > 0) {
+      if (allowedTags(model, zdrMap).length > 0) ok.push(model);
+      else ambiguous.push(model);
+    } else if ((zdrMap.get(model) ?? []).length > 0) safetyRetentionOnly.push(model);
     else notListed.push(model);
   }
-  return { pass: safetyRetentionOnly.length === 0 && notListed.length === 0, ok, safetyRetentionOnly, notListed };
+  return { pass: safetyRetentionOnly.length === 0 && notListed.length === 0 && ambiguous.length === 0, ok, safetyRetentionOnly, notListed, ambiguous };
 }
 
 /** @param {number[]} xs non-empty */

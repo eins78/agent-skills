@@ -98,6 +98,16 @@ test("getZdrEndpoints fails closed: only an explicit safety_retention:false is s
   );
 });
 
+test("getZdrEndpoints: an endpoint without a tag cannot be allowlisted, so it is not strict", async () => {
+  await withZdrServer(
+    [ep("m/x", "NoTag", { tag: "" }), ep("m/x", "NullTag", { tag: null }), ep("m/x", "Tagged", { tag: "tagged" })],
+    async (baseUrl) => {
+      const list = (await getZdrEndpoints({ baseUrl })).get("m/x") ?? [];
+      assert.deepEqual(list.map((e) => [e.provider, e.strict]), [["NoTag", false], ["NullTag", false], ["Tagged", true]]);
+    },
+  );
+});
+
 test("getZdrEndpoints throws on a body that is not a list of endpoints", async () => {
   const server = createServer((_req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
@@ -236,6 +246,33 @@ test("allowedTags lists the strict endpoints' tags, once each, and never a Safet
   assert.deepEqual(allowedTags("not/listed", zdr), []);
 });
 
+test("allowedTags drops a strict tag that is, or is the base of, a Safety Retention tag of the same model", async () => {
+  const zdr = await zdrMapOf([
+    ep("m/x", "OpenAI", { tag: "openai" }), // base slug of the SR variant below: may match it too
+    ep("m/x", "OpenAI", { tag: "openai/fast", safety_retention: true }),
+    ep("m/x", "Azure", { tag: "azure" }),
+    ep("m/x", "Google", { tag: "google-vertex/eu" }), // a sibling variant, not a prefix: stays
+    ep("m/x", "Google", { tag: "google-vertex/global", safety_retention: true }),
+    ep("m/x", "Same", { tag: "same" }),
+    ep("m/x", "Same", { tag: "same", safety_retention: true }), // the very same tag on both sides
+    ep("m/x", "Near", { tag: "near" }),
+    ep("m/x", "Near", { tag: "nearby/x", safety_retention: true }), // not a "/"-boundary prefix: stays
+  ]);
+  assert.deepEqual(allowedTags("m/x", zdr), ["azure", "google-vertex/eu", "near"]);
+});
+
+test("zdrPreflight refuses a seat whose strict tags are all ambiguous, and says why", async () => {
+  const zdr = await zdrMapOf([
+    ep("amb/seat", "OpenAI", { tag: "openai" }),
+    ep("amb/seat", "OpenAI", { tag: "openai/fast", safety_retention: true }),
+    ep("ok/seat", "Azure", { tag: "azure" }),
+  ]);
+  const r = zdrPreflight({ models: ["amb/seat", "ok/seat"], zdrMap: zdr });
+  assert.equal(r.pass, false);
+  assert.deepEqual(r.ambiguous, ["amb/seat"]);
+  assert.deepEqual(r.ok, ["ok/seat"]);
+});
+
 test("servedRecord: a provider that has both strict and Safety Retention endpoints for the model cannot be proven strict (null)", async () => {
   const zdr = await zdrMapOf([ep("m/x", "Google", { tag: "google-vertex/eu" }), ep("m/x", "Google", { tag: "google-vertex/global", safety_retention: true }), ep("m/x", "Azure")]);
   const both = servedRecord({ model: "m/x", zdrMap: zdr, attempts: [{ response: { id: "g", provider: "Google", choices: [{ finish_reason: "stop" }] } }] });
@@ -316,6 +353,17 @@ test("chatCompletion sends provider.zdr and provider.max_price only when asked t
   assert.ok(!("zdr" in off.provider) && !("max_price" in off.provider));
 });
 
+test("an empty provider.only is refused, never sent (an empty allowlist must not read as no restriction)", async () => {
+  await assert.rejects(
+    capturedBody((baseUrl) => chatCompletion({ ...BASE_OPTS, baseUrl, responseFormat: undefined, temperature: undefined, zdr: true, only: [] }), false),
+    /provider\.only is empty/,
+  );
+  await assert.rejects(
+    capturedBody((baseUrl) => chatCompletionStream({ ...BASE_OPTS, baseUrl, zdr: true, only: [], onText: () => {} }), true),
+    /provider\.only is empty/,
+  );
+});
+
 test("chatCompletionStream sends provider.zdr and provider.max_price as well", async () => {
   const on = await capturedBody(
     (baseUrl) => chatCompletionStream({ ...BASE_OPTS, baseUrl, providerSort: "throughput", zdr: true, maxPrice: { prompt: 1, completion: 2 }, only: ["azure"], onText: () => {} }),
@@ -380,6 +428,15 @@ test("config: a repo file (the material under review) can only tighten ZDR, neve
   assert.equal(cfg({ flags: { "no-zdr": true }, repo: { zdr: true } }).zdr, false, "the person running the council can still opt out with a flag");
   assert.equal(cfg({ user: { zdr: false }, repo: { zdr: true } }).zdr, true, "repo zdr:true beats a looser user setting");
   assert.equal(cfg({ user: { zdr: false } }).zdr, false, "the user's own config may turn it off");
+});
+
+test("config: a preset picked by the repo file cannot loosen ZDR; one picked by the user, the environment or a flag can", () => {
+  assert.equal(cfg({ repo: { preset: "retention-ok" } }).zdr, true, "repo-selected retention-ok stays strict");
+  assert.equal(cfg({ user: { presets: { open: ["a/b", "c/d"] }, presetPolicy: { open: { zdr: false } } }, repo: { preset: "open" } }).zdr, true, "also for a user preset the repo selects");
+  assert.equal(cfg({ user: { preset: "retention-ok" } }).zdr, false, "the user's own config may pick it");
+  assert.equal(cfg({ env: { AI_COUNCIL_PRESET: "retention-ok" }, repo: { preset: "code" } }).zdr, false, "the environment outranks the repo");
+  assert.equal(cfg({ flags: { preset: "retention-ok" }, repo: { preset: "code" } }).zdr, false, "a flag outranks the repo");
+  assert.equal(cfg({ repo: { preset: "retention-ok" }, flags: { "no-zdr": true } }).zdr, false, "an explicit --no-zdr still works");
 });
 
 test("config: zdrSource names where the setting came from, so a notice can say why ZDR is off", () => {
