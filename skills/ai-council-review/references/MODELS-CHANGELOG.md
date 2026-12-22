@@ -81,6 +81,12 @@ on the public list, the check is live):
 └─────────┴────────────────────────────────────┴─────────┴─────────┴─────────┴────────────┴────────────┘
 ```
 
+Live check of the ZDR request fields on a ZDR-only key, `smoke` preset on a
+tiny diff: 1 of 1 delivered (`deepseek-v4-flash`), $0.0003. The request with
+`provider.only` set to the strict tags was accepted, and `providers.json`
+recorded a strict endpoint (priority tier, `finishReason` stop, `zdrStrict`
+true).
+
 The catalog prices above are each model's cheapest endpoint. On a ZDR account the request can only
 reach strict endpoints, which cost more for some seats (`kimi-k3.1-pro` input 0.23 in the catalog,
 up to 5.00 on strict endpoints), so the dispatcher prices a ZDR run from those endpoints.

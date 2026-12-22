@@ -415,8 +415,9 @@ directions.
      base of, a Safety Retention tag of the same model is dropped (a bare
      provider slug may match its variants), and a seat with none left is
      refused. This makes both account types route to the same endpoints. The
-     tag semantics follow OpenRouter's documentation; confirm them with one
-     live run on a ZDR-only key when the roster changes.
+     tag semantics follow OpenRouter's documentation and were confirmed by one
+     live run on a ZDR-only key (see Known Gaps); repeat that run when the
+     roster changes.
   4. *Price from the ZDR endpoints.* The catalog lists each model's cheapest
      endpoint; on a ZDR account the request can only reach strict endpoints,
      which cost up to 30x more for some seats (a `fast` tier, one dear
@@ -492,8 +493,10 @@ outcome archive (P7), no-debate non-goal (P8). All maintainer-approved.
   refused at request time; the 404 shows up as a failed member. OpenRouter
   does not document the status for "no eligible ZDR endpoint", or how `zdr`,
   `only`, `sort` and `max_price` combine, so the tests assert what is sent,
-  not what OpenRouter does with it. The `provider.only` tag semantics have
-  not been confirmed by a live ZDR-only run.
+  not what OpenRouter does with it. One live run on a ZDR-only key
+  (2026-12-22, `smoke` preset, $0.0003) accepted `provider.only` with the
+  strict tags and was served by a strict endpoint; only a single seat has
+  been checked that way.
 - A single-endpoint seat (`gpt-5.3-codex`, `gpt-5.5`, `gpt-6-astra`: Azure;
   `mistral-5-flash`: Mistral) has no fallback; quorum 2 covers one lost seat.
 - `providers.json` cannot name the endpoint, only the provider, so a provider
